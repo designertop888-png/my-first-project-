@@ -1,0 +1,907 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0b1220" />
+  <title>PixelPress — Image Compressor</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080d17;
+      --surface: #101827;
+      --surface-2: #141f31;
+      --surface-3: #1b2940;
+      --line: rgba(173, 195, 226, .13);
+      --text: #eef4ff;
+      --muted: #8e9db4;
+      --accent: #59e0d0;
+      --accent-2: #4da8ff;
+      --danger: #ff7484;
+      --shadow: 0 24px 70px rgba(0,0,0,.32);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(32, 102, 127, .22), transparent 38%),
+        radial-gradient(ellipse at 90% 10%, rgba(46, 91, 164, .18), transparent 32%),
+        var(--bg);
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+
+    .tab-nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 24px;padding:7px;border:1px solid var(--line);border-radius:14px;background:rgba(16,24,39,.82)}
+    .tab-btn{border:0;border-radius:9px;padding:10px 15px;color:var(--muted);background:transparent;font-size:12px;font-weight:750}
+    .tab-btn.active{color:#06201e;background:linear-gradient(135deg,#77f0dc,#70caff)}
+    .tab-page{display:none}.tab-page.active{display:block}
+    .dash-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:18px}
+    .dash-stat{padding:18px;border:1px solid var(--line);border-radius:15px;background:rgba(20,31,49,.9)}
+    .dash-stat small{display:block;color:var(--muted);font-size:11px}.dash-stat strong{display:block;margin-top:8px;font-size:28px;letter-spacing:-1px}
+    .dash-layout{display:grid;grid-template-columns:1.1fr .9fr;gap:16px}
+    .dash-panel{padding:18px;border:1px solid var(--line);border-radius:16px;background:rgba(20,31,49,.82);min-width:0}
+    .dash-panel h3{margin:0 0 14px;font-size:13px}.dash-filter{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 17px}.dash-filter input{padding:9px 11px;color:var(--text);background:#0b1422;border:1px solid var(--line);border-radius:9px}
+    .dash-progress{height:8px;background:#263348;border-radius:99px;overflow:hidden;margin:8px 0 14px}.dash-progress span{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));border-radius:99px}
+    .brand-progress{display:grid;gap:12px}.brand-line{display:grid;grid-template-columns:minmax(80px,1fr) 2fr auto;gap:10px;align-items:center;font-size:11px}.brand-line .dash-progress{margin:0}.brand-line b{font-variant-numeric:tabular-nums}
+    .status-legend{display:flex;gap:13px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-top:12px}.status-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:var(--accent)}
+    .dash-empty{color:var(--muted);font-size:12px;padding:12px 0}
+    @media(max-width:760px){.dash-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-layout{grid-template-columns:1fr}}
+    @media(max-width:420px){.dash-stat strong{font-size:23px}.tab-btn{padding:9px 10px}}
+    .task-panel { margin-top: 22px; }
+    .task-form { display:grid; grid-template-columns:minmax(180px,2fr) minmax(130px,1fr) minmax(130px,1fr) minmax(110px,.8fr) 145px 145px auto; gap:10px; padding:18px 20px; }
+    .task-form input,.task-form select { min-width:0; width:100%; padding:11px 12px; color:var(--text); background:#0b1422; border:1px solid var(--line); border-radius:10px; outline:none; }
+    .task-form input:focus,.task-form select:focus { border-color:var(--accent); }
+    .task-add { padding:10px 16px; border:0; border-radius:10px; color:#06201e; font-weight:800; background:linear-gradient(135deg,#77f0dc,#70caff); }
+    .task-list { display:grid; gap:9px; padding:0 20px 20px; }
+    .task-row { display:flex; align-items:center; gap:11px; padding:12px; min-width:0; border:1px solid var(--line); border-radius:12px; background:rgba(8,14,24,.46); }
+    .task-row input[type=checkbox] { flex:0 0 17px; accent-color:var(--accent); width:17px;height:17px; }
+    .task-main { min-width:0; flex:1 1 240px; }
+    .task-name { font-size:12px;font-weight:700;overflow-wrap:anywhere;white-space:normal;line-height:1.5; }
+    .task-meta { color:var(--muted);font-size:10px;margin-top:4px; } .task-row.done .task-name { text-decoration:line-through;color:var(--muted); }
+    /* Override the global select{width:100%} so the status control cannot crush task text. */
+    .task-row > select { flex:0 1 155px; width:auto; min-width:125px; max-width:180px; }
+    .task-delete { flex:0 0 auto; border:1px solid var(--line);border-radius:8px;background:transparent;color:#ff8794;padding:8px 10px; }
+    @media(max-width:600px) {
+      .task-row { display:grid; grid-template-columns:20px minmax(0,1fr) auto; gap:9px; }
+      .task-main { grid-column:2 / 4; grid-row:1; }
+      .task-row input[type=checkbox] { grid-column:1; grid-row:1; align-self:start; margin-top:2px; }
+      .task-row > select { grid-column:2; grid-row:2; width:100%; max-width:none; min-width:0; }
+      .task-delete { grid-column:3; grid-row:2; }
+    }
+    .task-toolbar { display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 20px 15px;color:var(--muted);font-size:11px; }
+    .task-toolbar button { border:1px solid var(--line);background:transparent;color:var(--text);padding:7px 10px;border-radius:8px; }
+    @media(max-width:980px){.task-form{grid-template-columns:repeat(2,minmax(0,1fr))}.task-form input:first-child,.task-add{grid-column:1/-1}}
+
+    .app { width: min(1160px, calc(100% - 40px)); margin: 0 auto; padding: 30px 0 56px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 38px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px;
+      color: #06201e; font-size: 22px; font-weight: 900;
+      background: linear-gradient(135deg, #74f3df, #64b8ff); box-shadow: 0 8px 28px rgba(83, 216, 211, .22);
+    }
+    .brand-name { font-size: 17px; font-weight: 800; letter-spacing: -.4px; }
+    .brand-sub { color: var(--muted); font-size: 11px; margin-top: 2px; letter-spacing: .12em; text-transform: uppercase; }
+    .privacy { display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; color: #a9c7c2; font-size: 12px; border: 1px solid rgba(89,224,208,.2); border-radius: 999px; background: rgba(89,224,208,.06); }
+    .privacy-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+    .hero { text-align: center; margin-bottom: 30px; }
+    .eyebrow { color: var(--accent); font-size: 11px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+    h1 { margin: 11px 0 10px; font-size: clamp(32px, 5vw, 48px); line-height: 1.05; letter-spacing: -1.8px; }
+    h1 span { color: var(--accent); }
+    .hero p { max-width: 570px; margin: 0 auto; color: var(--muted); font-size: 14px; line-height: 1.7; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(290px, .8fr); gap: 18px; align-items: start; }
+    .panel { border: 1px solid var(--line); border-radius: 20px; background: linear-gradient(180deg, rgba(20,31,49,.96), rgba(13,21,34,.96)); box-shadow: var(--shadow); overflow: hidden; }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; padding: 19px 21px; border-bottom: 1px solid var(--line); }
+    .panel-title { font-size: 14px; font-weight: 750; }
+    .panel-hint { color: var(--muted); font-size: 11px; margin-top: 4px; }
+    .count { min-width: 27px; height: 27px; padding: 0 8px; display: grid; place-items: center; border-radius: 9px; color: var(--accent); font-size: 12px; font-weight: 800; background: rgba(89,224,208,.1); }
+    .upload-area { margin: 20px; padding: 34px 20px; text-align: center; border: 1.5px dashed rgba(111, 177, 207, .38); border-radius: 16px; background: linear-gradient(135deg, rgba(54,127,151,.09), rgba(49,88,145,.08)); transition: .2s ease; }
+    .upload-area.dragover { border-color: var(--accent); background: rgba(89,224,208,.11); transform: scale(1.005); }
+    .upload-icon { width: 54px; height: 54px; display: grid; place-items: center; margin: 0 auto 14px; border-radius: 17px; color: var(--accent); background: rgba(89,224,208,.1); }
+    .upload-icon svg { width: 27px; height: 27px; }
+    .upload-title { font-size: 15px; font-weight: 750; }
+    .upload-copy { color: var(--muted); font-size: 12px; margin: 7px 0 16px; }
+    .browse-btn, .primary-btn, .secondary-btn, .download-btn, .icon-btn { border: 0; border-radius: 10px; font-weight: 750; transition: transform .15s ease, filter .15s ease, background .15s ease; }
+    .browse-btn:hover, .primary-btn:hover, .secondary-btn:hover, .download-btn:hover, .icon-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .browse-btn { padding: 10px 17px; color: #06201e; font-size: 12px; background: linear-gradient(135deg, #77f0dc, #70caff); }
+    .format-note { color: #72839b; font-size: 10px; margin-top: 14px; }
+    .file-list { padding: 0 20px 20px; display: grid; gap: 11px; }
+    .empty-state { padding: 5px 0 22px; text-align: center; color: #708098; font-size: 12px; }
+    .file-card { display: grid; grid-template-columns: 72px minmax(0,1fr) auto; gap: 13px; align-items: center; padding: 11px; min-width: 0; border: 1px solid var(--line); border-radius: 13px; background: rgba(8,14,24,.46); }
+    .thumb { width: 72px; height: 62px; overflow: hidden; display: grid; place-items: center; border-radius: 9px; background-color: #1b2940; background-image: linear-gradient(45deg, #24334a 25%, transparent 25%), linear-gradient(-45deg, #24334a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #24334a 75%), linear-gradient(-45deg, transparent 75%, #24334a 75%); background-size: 12px 12px; background-position: 0 0, 0 6px, 6px -6px, -6px 0; }
+    .thumb img { width: 100%; height: 100%; object-fit: contain; }
+    .file-info { min-width: 0; }
+    .file-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 700; }
+    .file-meta { color: var(--muted); font-size: 10px; margin-top: 5px; }
+    .file-result { color: var(--accent); font-size: 10px; margin-top: 5px; }
+    .file-actions { display: flex; align-items: center; gap: 7px; }
+    .download-btn { padding: 8px 10px; color: #071b1b; font-size: 10px; background: var(--accent); white-space: nowrap; }
+    .download-btn:disabled { opacity: .35; cursor: not-allowed; transform: none; }
+    .icon-btn { width: 29px; height: 29px; color: #93a1b5; background: rgba(255,255,255,.06); font-size: 16px; }
+    .icon-btn:hover { color: var(--danger); background: rgba(255,116,132,.1); }
+    .settings { padding-bottom: 18px; }
+    .settings-body { padding: 19px 20px 8px; }
+    .setting { margin-bottom: 22px; }
+    .setting-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+    label, .setting-label { color: #dbe5f4; font-size: 12px; font-weight: 700; }
+    .value { color: var(--accent); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    input[type="range"] { display: block; width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .range-ends { display: flex; justify-content: space-between; color: #77869c; font-size: 10px; margin-top: 7px; }
+    select, .number-input { width: 100%; padding: 11px 12px; color: var(--text); border: 1px solid var(--line); outline: none; border-radius: 10px; background: #0c1523; font-size: 12px; }
+    select:focus, .number-input:focus { border-color: rgba(89,224,208,.6); }
+    .resize-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field label { display: block; margin-bottom: 7px; color: var(--muted); font-size: 10px; font-weight: 650; }
+    .check-row { display: flex; gap: 9px; align-items: center; color: var(--muted); font-size: 11px; margin-top: 11px; }
+    .check-row input { accent-color: var(--accent); }
+    .divider { height: 1px; background: var(--line); margin: 18px 0; }
+    .action-area { padding: 0 20px; }
+    .primary-btn { width: 100%; padding: 13px 16px; color: #06201e; background: linear-gradient(110deg, #7bf0da, #65baff); font-size: 12px; box-shadow: 0 10px 26px rgba(71,190,196,.15); }
+    .primary-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+    .secondary-btn { width: 100%; margin-top: 9px; padding: 11px 14px; color: #c6d3e6; background: rgba(255,255,255,.055); border: 1px solid var(--line); font-size: 11px; }
+    .progress-wrap { display: none; margin: 13px 20px 0; }
+    .progress-label { display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; margin-bottom: 7px; }
+    .progress-track { height: 5px; border-radius: 99px; overflow: hidden; background: #263348; }
+    .progress-bar { width: 0; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .2s ease; }
+    .summary { display: none; margin: 17px 20px 0; padding: 13px; border-radius: 12px; background: rgba(89,224,208,.07); border: 1px solid rgba(89,224,208,.16); }
+    .summary strong { color: var(--accent); font-size: 19px; letter-spacing: -.5px; }
+    .summary span { display: block; color: var(--muted); font-size: 10px; margin-top: 3px; }
+    .footnote { color: #718198; font-size: 10px; line-height: 1.6; padding: 16px 20px 0; }
+    .toast { position: fixed; left: 50%; bottom: 24px; z-index: 5; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; padding: 11px 15px; border: 1px solid var(--line); border-radius: 11px; background: #17253a; color: var(--text); font-size: 12px; box-shadow: var(--shadow); transition: .25s ease; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    footer { text-align: center; color: #64738a; font-size: 10px; padding-top: 27px; }
+    @media (max-width: 820px) { .workspace { grid-template-columns: 1fr; } .settings { order: -1; } .hero { margin-bottom: 24px; } header { margin-bottom: 29px; } }
+    @media (max-width: 520px) { .app { width: min(100% - 24px, 1160px); padding-top: 19px; } header { margin-bottom: 27px; } .privacy { font-size: 0; padding: 10px; } .privacy-dot { width: 8px; height: 8px; } .file-card { grid-template-columns: 58px minmax(0,1fr); } .thumb { width: 58px; height: 55px; } .file-actions { grid-column: 2; justify-content: flex-end; } .file-info { align-self: end; } .upload-area { margin: 13px; padding: 28px 13px; } .file-list { padding: 0 13px 15px; } .panel-head { padding: 16px; } }
+    /* FUTURISTIC NEON PURPLE THEME */
+    :root {
+      --bg: #080512;
+      --surface: #120b22;
+      --surface-2: #1a1030;
+      --surface-3: #261640;
+      --line: rgba(190, 126, 255, .24);
+      --text: #f6edff;
+      --muted: #b6a2d0;
+      --accent: #c77dff;
+      --accent-2: #7d5cff;
+      --danger: #ff729f;
+      --shadow: 0 24px 70px rgba(0,0,0,.48), 0 0 34px rgba(151,76,255,.09);
+    }
+    body {
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 12% 8%, rgba(139, 55, 255, .25), transparent 36%),
+        radial-gradient(ellipse at 88% 14%, rgba(83, 54, 206, .22), transparent 34%),
+        radial-gradient(ellipse at 50% 100%, rgba(196, 69, 255, .10), transparent 42%),
+        linear-gradient(145deg, #080512 0%, #0d0820 48%, #080512 100%);
+      background-attachment: fixed;
+    }
+    body::before {
+      content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1;
+      background-image: linear-gradient(rgba(184,129,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(184,129,255,.035) 1px, transparent 1px);
+      background-size: 42px 42px;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,.8), transparent 88%);
+    }
+    .tab-nav, .dash-stat, .dash-panel {
+      background: linear-gradient(145deg, rgba(30,18,51,.94), rgba(16,10,31,.94));
+      border-color: rgba(190,126,255,.25);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 12px 35px rgba(0,0,0,.18);
+    }
+    .tab-btn { color: #c5b2df; }
+    .tab-btn.active {
+      color: #fff;
+      background: linear-gradient(115deg, #a84dff, #704dff 58%, #bd62ff);
+      box-shadow: 0 0 18px rgba(169,77,255,.36), inset 0 1px 0 rgba(255,255,255,.2);
+    }
+    .panel {
+      border-color: rgba(190,126,255,.25);
+      background: linear-gradient(155deg, rgba(29,18,49,.97), rgba(13,9,26,.98));
+      box-shadow: 0 22px 65px rgba(0,0,0,.42), 0 0 26px rgba(141,65,255,.08);
+    }
+    .brand-mark {
+      color: #fff;
+      background: linear-gradient(135deg, #bd65ff, #704cff);
+      box-shadow: 0 0 28px rgba(174,83,255,.38);
+    }
+    .privacy { color: #dfc8ff; border-color: rgba(190,126,255,.32); background: rgba(155,83,255,.09); }
+    .eyebrow, h1 span, .value, .file-result, .count, .dash-stat strong { color: #d49aff; }
+    .privacy-dot { background: #c77dff; box-shadow: 0 0 12px #c77dff; }
+    .upload-area {
+      border-color: rgba(190,126,255,.48);
+      background: linear-gradient(135deg, rgba(136,63,210,.13), rgba(85,67,190,.10));
+    }
+    .upload-area.dragover { border-color: #d49aff; background: rgba(164,84,255,.18); }
+    .upload-icon { color: #d49aff; background: rgba(164,84,255,.15); }
+    .browse-btn, .task-add, .primary-btn {
+      color: #fff;
+      background: linear-gradient(110deg, #b957ff, #7954ff 58%, #d06bff);
+      box-shadow: 0 8px 25px rgba(143,67,255,.24);
+    }
+    .download-btn { color: #fff; background: linear-gradient(110deg, #a94cff, #7654ff); }
+    .task-form input, .task-form select, select, .number-input, .dash-filter input {
+      color: #f6edff; background: #100a20; border-color: rgba(190,126,255,.27);
+    }
+    input::placeholder, textarea::placeholder { color: #8f7aa9; }
+    .task-form input:focus, .task-form select:focus, select:focus, .number-input:focus { border-color: #c77dff; box-shadow: 0 0 0 3px rgba(199,125,255,.12); }
+    label, .setting-label { color: #e4d4f7; }
+    input[type="range"], .check-row input { accent-color: #bd65ff; }
+    .dash-progress span, .progress-bar { background: linear-gradient(90deg, #b957ff, #7954ff, #df7cff); }
+    .dash-progress, .progress-track { background: #302044; }
+    .summary { background: rgba(164,84,255,.10); border-color: rgba(190,126,255,.25); }
+    .summary strong { color: #d49aff; }
+    .task-row, .file-card { background: rgba(10,6,20,.58); border-color: rgba(190,126,255,.20); }
+    .task-row input[type=checkbox] { accent-color: #bd65ff; }
+    .task-delete { color: #ff8caf; }
+    .secondary-btn, .task-toolbar button { color: #e2d3f5; border-color: rgba(190,126,255,.25); background: rgba(164,84,255,.08); }
+    .toast { background: #211333; border-color: rgba(190,126,255,.3); }
+    .format-note, .empty-state, footer { color: #9b89b2; }
+
+    .task-form{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}.task-form #taskInput{grid-column:1/-1}.option-field{min-width:0;display:grid;gap:8px}.choices{display:flex;flex-wrap:wrap;gap:8px;min-height:42px}.choices label{display:flex;align-items:center;gap:5px;padding:6px;border:1px solid var(--line);border-radius:7px}.choices input{width:auto}.option-field button,.report-actions button{padding:9px;color:#e4c4ff;background:#24123d;border:1px solid #a65bfa;border-radius:8px}.report-box{margin:0 20px 20px;padding:18px;border:1px solid #a65bfa;border-radius:12px}.report-box input{background:#160d28;color:var(--text);padding:9px;border:1px solid var(--line);border-radius:8px}.report-box pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#10091e;padding:15px;border-radius:8px;line-height:1.6}.report-actions{display:flex;gap:8px;flex-wrap:wrap}.panel,.dash-panel,.dash-stat,.tab-nav{border:1px solid transparent;background:linear-gradient(145deg,#1d1231,#0d091a) padding-box,linear-gradient(135deg,#d18aff,#5930b5,#a34fff) border-box} @media(max-width:700px){.task-form{grid-template-columns:1fr}.task-toolbar{flex-wrap:wrap}} @media print{body{background:white;color:black}.app>header,.tab-nav,footer,.task-form,.task-toolbar,.task-list,.panel-head,.report-actions,.report-box h3,.report-box input,.toast{display:none!important}.app{width:100%;padding:0}.tab-page{display:none!important}#tasksPage{display:block!important}.panel,.report-box,.report-box pre{background:white!important;color:black!important;border:0;box-shadow:none;margin:0;padding:0}.report-box pre{font:12pt/1.5 Arial;white-space:pre-wrap}}
+   .project-entry{grid-column:1/-1;display:grid;gap:8px}.project-entry textarea{width:100%;resize:vertical;min-height:120px;padding:14px;border:1px solid transparent;border-radius:12px;background:linear-gradient(#100a20,#100a20) padding-box,linear-gradient(135deg,#d18aff,#5930b5,#a34fff) border-box;color:var(--text);font:inherit;line-height:1.7}.project-entry textarea:focus{outline:2px solid #a65bfa}
+.quick-tools{display:flex;gap:10px;flex-wrap:wrap;padding:12px 20px;align-items:center}.quick-tools input,.quick-tools select{flex:1;min-width:140px;background:#100a20;color:var(--text);border:1px solid #a65bfa;border-radius:9px;padding:10px}.choices label:has(input:checked){background:#6632a0;border-color:#df9aff;color:white;box-shadow:0 0 12px #a855f755}.choices label{cursor:pointer;padding:10px}.quick-count{grid-column:1/-1;padding:12px;border:1px solid #a65bfa;border-radius:10px;color:#d49aff}.quick-count input{max-width:150px}.task-row{flex-wrap:wrap}.task-row .task-main{flex:1 1 240px}.quick-edit{color:#e2c4ff;background:#24123d;border:1px solid #a65bfa;border-radius:8px;padding:8px}.task-form textarea{width:100%} </style>
+<style>
+#pixel-cursor-glow{position:fixed;inset:0;pointer-events:none;z-index:9999;width:100%;height:100%}
+@media (prefers-reduced-motion:reduce),(pointer:coarse){#pixel-cursor-glow{display:none}}
+</style>
+<style>
+body{background:radial-gradient(ellipse at 15% 12%,#39136b88,transparent 42%),radial-gradient(ellipse at 85% 35%,#521b8066,transparent 40%),#080411;background-attachment:fixed}body::before{z-index:0;mask-image:linear-gradient(#000,transparent 95%);background-size:48px 48px;opacity:.8}.app{position:relative;z-index:1}.future-grid{position:fixed;inset:55% -50% -65%;pointer-events:none;transform:perspective(350px) rotateX(55deg);background:linear-gradient(#a85cff30 1px,transparent 1px),linear-gradient(90deg,#a85cff30 1px,transparent 1px);background-size:65px 65px;mask-image:linear-gradient(transparent,#000);z-index:0}.panel,.dash-panel,.dash-stat,.tab-nav{border:1px solid transparent;background:linear-gradient(145deg,#1c102f,#10091e) padding-box,linear-gradient(135deg,#d28aff,#6330a5,#9a55ff) border-box}.backup-body{padding:20px;display:grid;gap:14px}.backup-body input{width:100%;padding:12px;background:#100a20;color:#f6edff;border:1px solid #a65cff;border-radius:10px}.backup-actions{display:flex;gap:10px;flex-wrap:wrap}.backup-body p{color:var(--muted);line-height:1.6;margin:0}.backup-body button:disabled{opacity:.45;cursor:not-allowed}
+</style><style id="hacker-wallpaper">
+@media screen {
+  body {background:radial-gradient(ellipse at 50% 0%,#0c1f19 0%,#030907 58%,#020504 100%);background-attachment:fixed;}
+  body::before,.future-grid {display:none!important;}
+  #matrix-wallpaper {position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.7;}
+  .app {position:relative;z-index:1;}
+  .dash-stat,.dash-panel,.tab-nav {background:linear-gradient(145deg,rgba(30,12,55,.94),rgba(17,6,35,.94)) padding-box;border:1px solid rgba(221,125,255,.65);backdrop-filter:blur(9px);box-shadow:0 8px 30px #10041f66,inset 0 0 18px #bd4cff12;}
+  .dash-stat strong {color:#efbaff;text-shadow:0 0 14px #d34dff66;}
+}
+@media print {#matrix-wallpaper,.daily-save-bar,.date-heading {display:none!important;}}
+.daily-save-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 20px;color:var(--muted);font-size:11px;border-bottom:1px solid var(--line)}
+.daily-save-bar input,.daily-save-bar select{width:auto;max-width:100%;min-width:0;padding:9px 11px;color:var(--text);background:#100a20;border:1px solid var(--line);border-radius:9px}
+.daily-save-bar button{padding:9px 12px;white-space:nowrap}.daily-save-bar .save-indicator{flex:1 1 180px;text-align:right;color:#8eeac3}.daily-save-bar .save-indicator.error{color:var(--danger)}
+.date-heading{font-size:11px;font-weight:750;color:var(--accent);padding:8px 0 2px;letter-spacing:.04em}
+.upscale-queue .file-card{grid-template-columns:72px minmax(0,1fr) auto}.upscale-preview{padding:0 20px 20px}.upscale-preview-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.upscale-preview-grid figure{margin:0;min-width:0}.upscale-preview-grid figcaption{font-size:11px;color:var(--muted);margin-bottom:8px;overflow-wrap:anywhere}.upscale-preview-grid .thumb{width:100%;height:clamp(140px,24vw,260px);border:1px solid var(--line)}.upscale-preview-grid img{object-fit:contain}.upscale-note{color:var(--muted);font-size:11px;line-height:1.65;margin-top:8px}.upscale-queue .file-card.selected{border-color:var(--accent)}.upscale-queue .file-card .thumb{cursor:pointer}.upscale-history{margin-top:18px}.upscale-history .daily-save-bar{border:0}.upscale-history .file-list{max-height:340px;overflow:auto}.upscale-history-row{padding:11px;border:1px solid var(--line);border-radius:10px;background:#10091e;font-size:12px;overflow-wrap:anywhere}.upscale-history-row small{display:block;color:var(--muted);margin-top:5px}.upscale-status{margin:12px 20px 0;color:var(--muted);font-size:11px;line-height:1.6}.upscale-status.error{color:var(--danger)}
+@media(max-width:520px){.upscale-queue .file-card{grid-template-columns:58px minmax(0,1fr)}.upscale-preview{padding:0 13px 15px}.daily-save-bar{padding:10px 13px}.daily-save-bar .save-indicator{text-align:left}}
+</style><style>.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding:16px}.cal-grid>span{text-align:center;color:var(--muted);font-size:12px}.cal-day{min-height:76px;background:#160e27;border:1px solid #49345e;border-radius:9px;color:var(--text);text-align:left;padding:8px;cursor:pointer}.cal-day small{display:block;color:#8eeac3;font-size:10px;margin-top:5px}.cal-day[aria-pressed=true]{border:2px solid #c77dff;background:#392050}.cal-day.today{box-shadow:inset 0 0 0 1px #64e7c0}.cal-filters{display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px}.cal-details{padding:0 16px 16px}.cal-entry{padding:12px;border-bottom:1px solid #49345e;overflow-wrap:anywhere}.cal-entry small{display:block;color:var(--muted);margin-top:5px}@media(max-width:520px){.cal-grid{gap:3px;padding:8px}.cal-day{padding:4px;min-height:58px}.cal-day small{font-size:9px}}</style></head>
+<body>
+  <canvas id="matrix-wallpaper" aria-hidden="true"></canvas>
+  <div class="future-grid" aria-hidden="true"></div><main class="app">
+    <header>
+      <div class="brand">
+        <div class="brand-mark">P</div>
+        <div><div class="brand-name">PixelPress</div><div class="brand-sub">Image tools</div></div>
+      </div>
+      <div class="privacy"><span class="privacy-dot"></span> Private · Processed on your device</div>
+    </header>
+
+    <nav class="tab-nav" aria-label="Main navigation">
+      <button class="tab-btn active" type="button" data-tab="dashboardPage">Dashboard</button>
+      <button class="tab-btn" type="button" data-tab="tasksPage">Daily Tasks</button>
+      <button class="tab-btn" type="button" data-tab="compressorPage">Image Compressor</button>
+      <button class="tab-btn" type="button" data-tab="upscalePage">Image Upscale</button>
+    <button class="tab-btn" type="button" data-tab="calendarPage">Calendar &amp; History</button><button class="tab-btn" type="button" data-tab="promptPage">AI Prompt Modifier</button><button class="tab-btn" type="button" data-tab="backupPage">Cloud Backup</button></nav>
+
+    <section class="tab-page active" id="dashboardPage">
+      <section class="hero"><div class="eyebrow">Your work at a glance</div><h1>Work <span>Dashboard</span></h1><p>Track completed, in-progress and pending tasks. Dashboard updates automatically when you add or change tasks.</p></section>
+      <div class="dash-filter"><label for="dashboardDate">Date filter</label><input type="date" id="dashboardDate"><button class="tab-btn" type="button" id="allDatesBtn">All dates</button></div>
+      <div class="dash-grid">
+        <div class="dash-stat"><small>Total Tasks</small><strong id="dashTotal">0</strong></div>
+        <div class="dash-stat"><small>Completed</small><strong id="dashCompleted">0</strong></div>
+        <div class="dash-stat"><small>In Progress</small><strong id="dashProgressCount">0</strong></div>
+        <div class="dash-stat"><small>Pending</small><strong id="dashPending">0</strong></div>
+      </div>
+      <div class="dash-layout">
+        <section class="dash-panel"><h3>Overall Work Progress</h3><strong id="dashPercent">0% completed</strong><div class="dash-progress"><span id="dashOverallBar" style="width:0%"></span></div><div class="status-legend"><span><i class="status-dot"></i>Completed</span><span>In Progress</span><span>Pending</span></div></section>
+        <section class="dash-panel"><h3>Brand-wise Progress</h3><div class="brand-progress" id="brandProgress"><div class="dash-empty">No tasks to display yet.</div></div></section>
+      </div>
+    </section>
+
+    <section class="tab-page" id="compressorPage">
+    <section class="hero">
+      <div class="eyebrow">Fast · Simple · Secure</div>
+      <h1>Image <span>Compressor</span></h1>
+      <p>Make your images lighter without the hassle. Choose Web, Mobile or Promo banner dimensions, adjust quality, preview, and download compressed files using the original filename.</p>
+    </section>
+
+    <section class="workspace">
+      <div class="panel">
+        <div class="panel-head">
+          <div><div class="panel-title">Your images</div><div class="panel-hint">Add one image or a whole batch</div></div>
+          <div class="count" id="fileCount">0</div>
+        </div>
+        <div class="upload-area" id="dropArea" role="button" tabindex="0" aria-label="Choose images or drop files here">
+          <div class="upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15.5v3A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-3"/></svg></div>
+          <div class="upload-title">Drag & drop your images here</div>
+          <div class="upload-copy">or choose files from your device</div>
+          <button class="browse-btn" id="browseBtn" type="button">Browse images</button>
+          <div class="format-note">Supports JPG, PNG, WebP and GIF · Multiple files accepted</div>
+          <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden />
+        </div>
+        <div class="file-list" id="fileList"><div class="empty-state" id="emptyState">Your uploaded images will appear here.</div></div>
+      </div>
+
+      <aside class="panel settings">
+        <div class="panel-head"><div><div class="panel-title">Compression settings</div><div class="panel-hint">Tune your output</div></div><span class="count">⚙</span></div>
+        <div class="settings-body">
+          <div class="setting">
+            <div class="setting-top"><label for="quality">Image quality</label><span class="value" id="qualityValue">80%</span></div>
+            <input id="quality" type="range" min="10" max="100" value="80" />
+            <div class="range-ends"><span>Smaller file</span><span>Higher quality</span></div><div style="font-size:11px;color:var(--muted);margin-top:8px"><span id="qualityHint">Compact PNG uses the quality slider; lossless PNG ignores it.</span></div>
+            <div class="setting-top" style="margin-top:12px"><label for="pngMode">PNG compression mode</label></div><select id="pngMode"><option value="lossless">High quality - Lossless (exact pixels)</option><option value="compact" selected>Compact - adjustable quality (recommended)</option></select><div style="font-size:11px;color:var(--muted);margin-top:8px">Lossless preserves original PNG pixels and color metadata when not resized. Already optimized files may not shrink. Compact mode reduces colors and may change gradients; transparent and opaque pixels remain separate.</div>
+          </div>
+          <div class="setting">
+            <div class="setting-top"><label for="format">Output format</label></div>
+            <select id="format">
+              <option value="original" selected>Keep original format (PNG / JPEG / WebP)</option>
+              <option value="image/webp">WebP — recommended</option>
+              <option value="image/jpeg">JPEG — compatible</option>
+              <option value="image/png">PNG — preserve transparency</option>
+            </select>
+          </div>
+          <div class="setting">
+            <div class="setting-top"><label for="bannerPreset">Banner size preset</label></div>
+            <select id="bannerPreset">
+              <option value="custom" selected>Custom dimensions</option>
+              <option value="web">Web — 1200 × 300 px</option>
+              <option value="mobile">Mobile — 750 × 320 px</option>
+              <option value="promo">Promo — 750 × 240 px</option>
+            </select>
+            <div style="color:var(--muted);font-size:10px;line-height:1.5;margin-top:7px">Preset sizes crop to the exact banner dimensions.</div>
+          </div>
+          <div class="setting">
+            <div class="setting-top"><span class="setting-label">Resize dimensions</span><span class="value">px</span></div>
+            <div class="resize-grid">
+              <div class="field"><label for="maxWidth">Max width</label><input class="number-input" id="maxWidth" type="number" min="1" max="20000" placeholder="Original" /></div>
+              <div class="field"><label for="maxHeight">Max height</label><input class="number-input" id="maxHeight" type="number" min="1" max="20000" placeholder="Original" /></div>
+            </div>
+            <label class="check-row"><input id="noUpscale" type="checkbox" checked /> Never enlarge smaller images</label>
+          </div>
+          <div class="divider"></div>
+          <div class="setting" style="margin-bottom:0">
+            <div class="setting-top"><span class="setting-label">Quick tip</span></div>
+            <div style="color:var(--muted);font-size:11px;line-height:1.65">Banner presets crop to the exact selected dimensions. Downloads keep the original base filename; your browser cannot silently overwrite the source file, so confirm replacement when prompted or replace it manually.</div>
+          </div>
+        </div>
+        <div class="action-area">
+          <button class="primary-btn" id="compressBtn" type="button" disabled>Compress images</button>
+          <button class="secondary-btn" id="downloadAllBtn" type="button" disabled>Download all compressed</button>
+        </div>
+        <div class="progress-wrap" id="progressWrap"><div class="progress-label"><span id="progressText">Preparing…</span><span id="progressPercent">0%</span></div><div class="progress-track"><div class="progress-bar" id="progressBar"></div></div></div>
+        <div class="summary" id="summary"><strong id="savedAmount">0%</strong><span id="savedText">Average file size reduction</span></div>
+        <div class="footnote">Your images are processed locally in this browser. They are not uploaded to a server.</div>
+      </aside>
+    </section>
+    </section>
+
+    <section class="tab-page" id="upscalePage">
+      <section class="hero"><div class="eyebrow">Resolution lab · Local processing</div><h1>Image <span>Upscale</span></h1><p>Enlarge images with high-quality resampling, optional detail sharpening, and transparent PNG export. No upload required.</p></section>
+      <section class="workspace">
+        <div class="panel upscale-queue">
+          <div class="panel-head"><div><div class="panel-title">Your images</div><div class="panel-hint">Select an image to compare before and after</div></div><span class="count" id="upCount">0</span></div>
+          <div class="upload-area" id="upDrop" role="button" tabindex="0" aria-label="Choose images for upscaling">
+            <div class="upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/><rect x="4" y="4" width="16" height="16" rx="2" opacity=".35"/></svg></div>
+            <div class="upload-title">Drag &amp; drop images to upscale</div><div class="upload-copy">PNG, JPG, WebP, GIF · Batch upload</div><button class="browse-btn" type="button" id="upBrowse">Browse images</button><input type="file" id="upInput" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+          </div>
+          <div class="file-list" id="upList"><div class="empty-state">Your images will appear here.</div></div>
+          <section class="upscale-preview" id="upPreview" hidden><div class="panel-title" style="margin-bottom:12px">Before / After preview</div><div class="upscale-preview-grid"><figure><figcaption id="upBeforeLabel">Original</figcaption><div class="thumb"><img id="upBefore" alt="Original image"></div></figure><figure><figcaption id="upAfterLabel">Upscaled</figcaption><div class="thumb"><img id="upAfter" alt="Upscaled image" hidden><span id="upPreviewEmpty" class="empty-state">Upscale to preview</span></div></figure></div></section>
+        </div>
+        <aside class="panel settings">
+          <div class="panel-head"><div><div class="panel-title">Upscale settings</div><div class="panel-hint">Keep original aspect ratio</div></div><span class="count">↗</span></div>
+          <div class="settings-body">
+            <div class="setting"><label for="upScale">Target resolution</label><select id="upScale" style="margin-top:10px"><option value="2">2× resolution</option><option value="3">3× resolution</option><option value="4">4× resolution</option><option value="3840">4K — long edge 3840 px</option><option value="7680">8K — long edge 7680 px</option><option value="custom">Custom long edge</option></select><div class="upscale-note">4K and 8K preserve the original proportions and never reduce resolution.</div></div>
+            <div class="setting" id="upCustomWrap" hidden><label for="upCustom">Custom long edge (px)</label><input class="number-input" type="number" min="1" max="16384" value="4096" id="upCustom" style="margin-top:8px"></div>
+            <div class="setting"><label for="upFormat">Output format</label><select id="upFormat" style="margin-top:10px"><option value="image/png">PNG — lossless / transparency</option><option value="image/webp">WebP — smaller files</option><option value="image/jpeg">JPEG — white background</option></select></div>
+            <div class="setting"><div class="setting-top"><label for="upQuality">JPEG / WebP quality</label><span class="value" id="upQualityValue">100%</span></div><input type="range" id="upQuality" min="10" max="100" value="100"></div>
+            <div class="setting"><label class="check-row"><input type="checkbox" id="upSharpen"> Gentle detail sharpening</label><div class="upscale-note">Optional edge enhancement. Transparency is retained for PNG and WebP.</div></div>
+            <div class="divider"></div><div class="upscale-note">Browser-based resampling, not AI super-resolution. Enlarging cannot recover missing original detail. Large outputs are limited to 40 megapixels and 16,384 px per edge to protect browser memory. Animated GIFs export as a still image.</div>
+          </div>
+          <div class="action-area"><button class="primary-btn" type="button" id="upRun" disabled>Upscale images</button><button class="secondary-btn" type="button" id="upDownloadAll" disabled>Download all upscaled</button><button class="secondary-btn" type="button" id="upClear" disabled>Clear image queue</button></div>
+          <div class="progress-wrap" id="upProgress"><div class="progress-label"><span id="upProgressText">Preparing…</span><span id="upPercent">0%</span></div><div class="progress-track"><div class="progress-bar" id="upBar"></div></div></div><div class="upscale-status" id="upStatus" role="status" aria-live="polite">Ready · Images stay on your device.</div>
+        </aside>
+      </section>
+      <section class="panel upscale-history"><div class="panel-head"><div><div class="panel-title">Daily upscale history</div><div class="panel-hint">Successfully processed filenames, sizes and timestamps are saved locally. Image files are not stored here.</div></div><span class="count" id="upHistoryCount">0</span></div><div class="daily-save-bar"><label for="upHistoryDate">History date</label><input type="date" id="upHistoryDate"><button type="button" class="quick-edit" id="upHistoryAll">All dates</button></div><div class="file-list" id="upHistoryList"></div></section>
+    </section>
+
+    <section class="tab-page" id="tasksPage">
+    <section class="panel task-panel" aria-labelledby="tasksHeading">
+      <div class="panel-head"><div><div class="panel-title" id="tasksHeading">Daily Task Manager</div><div class="panel-hint">Add one project or paste multiple projects, one per line. Tasks are saved in this browser and exported by selected date.</div></div><span class="count" id="taskCount">0</span></div>
+      <form class="task-form" id="taskForm">
+        <div class="project-entry"><label for="taskInput">Project tasks (one per line)</label><textarea id="taskInput" rows="5" required placeholder="JILI - Money Coming 30000&#10;PG - Ways of the Qilin&#10;FC - Chinese New Year 2"></textarea><div class="panel-hint" id="projectCount">0 projects · Each line becomes a separate task.</div></div>
+        <div class="option-field"><label>Brand</label><select id="taskBrand" required></select><button type="button" data-add="Brand">+ Add Brand</button></div>
+        <div class="option-field"><label>Size</label><div id="taskSize" class="choices"></div><button type="button" data-add="Size">+ Add Size</button></div>
+        <div class="option-field"><label>Currency</label><div id="taskCurrency" class="choices"></div><button type="button" data-add="Currency">+ Add Currency</button></div>
+        <input id="taskDate" type="date" aria-label="Task date" required />
+        <select id="taskStatus" aria-label="Task status"><option value="Pending">Pending</option><option value="In Progress">In Progress</option><option value="Completed">Completed</option></select>
+        <div class="quick-count"><strong id="designEstimate">0 estimated designs</strong><div class="panel-hint">Currency × Size per project. Optional actual count applies to each project.</div><label>Actual designs per project <input id="actualDesigns" type="number" min="0" max="1000000" placeholder="Auto"></label></div><button class="task-add" id="quickSave" type="submit">+ Save project tasks</button>
+      </form>
+      <div class="daily-save-bar"><label for="taskHistoryDate">Task history</label><input type="date" id="taskHistoryDate"><select id="taskSavedDates" aria-label="Saved task dates"><option value="">Saved dates…</option></select><button type="button" class="quick-edit" id="taskHistoryToday">Today</button><button type="button" class="quick-edit" id="taskHistoryAll">All dates</button><span class="save-indicator" id="dailySaveStatus" role="status" aria-live="polite">Local auto-save enabled</span></div>
+      <div class="task-toolbar"><span id="taskSummary">0 tasks · saved locally</span><button id="exportTasks" type="button">Export report</button></div>
+      <div class="report-box" id="reminderBox"><h3>Daily report reminder</h3><div class="report-actions"><label><input type="checkbox" id="reminderEnabled"> Enable daily reminder</label><label>Reminder time <input type="time" id="reminderTime" value="17:00"></label><button type="button" id="reminderSave">Save reminder</button><button type="button" id="reminderNotify">Enable desktop notifications</button></div><p id="reminderStatus" role="status">Reminders work while this website is open.</p></div>
+      <div id="reportBox" class="report-box" hidden><h3>Step 1: Select report date</h3><input type="date" id="reportDate"><h3>Step 2: Preview report</h3><pre id="reportPreview"></pre><h3>Step 3: Download report</h3><div class="report-actions"><button type="button" id="downloadTxt">Download TXT</button><button type="button" id="downloadCsv">Download CSV (Excel)</button><button type="button" id="printReport">Print / Save PDF</button></div></div>
+      <div class="quick-tools"><input id="taskSearch" placeholder="Search brand or project"><select id="taskFilter"><option value="">All statuses</option><option>Completed</option><option>In Progress</option><option>Pending</option></select><button type="button" class="quick-edit" id="copyReport">Copy daily report</button></div><div class="task-list" id="taskList"><div class="empty-state">No tasks yet. Add your first task above.</div></div>
+    </section>
+    </section>
+    <section class="tab-page" id="calendarPage"><section class="hero"><div class="eyebrow">Daily activity archive</div><h1>Calendar <span>&amp; History</span></h1><p>Select any date to review saved work.</p></section><section class="panel"><div class="panel-head"><button class="tab-btn" id="calPrev" type="button">&#8592; Previous</button><strong id="calMonth"></strong><button class="tab-btn" id="calNext" type="button">Next &#8594;</button><button class="tab-btn" id="calToday" type="button">Today</button></div><div class="cal-grid" id="calGrid"></div></section><section class="panel"><div class="panel-head"><div><div class="panel-title" id="calDate"></div><div class="panel-hint" id="calSummary"></div></div><button class="tab-btn" id="calOpen" type="button">Open daily tasks</button></div><div class="cal-filters" id="calFilters"></div><div id="calDetails" class="cal-details"></div></section></section><section class="tab-page" id="promptPage"><section class="hero"><div class="eyebrow">Real AI creative assistant</div><h1>AI <span>Prompt Modifier</span></h1><p>Rewrite Bangla, Banglish or English prompts using a secure AI backend.</p></section><section class="panel"><div class="backup-body"><label>Backend HTTPS URL</label><input id="aiEndpoint" type="url" placeholder="https://your-worker.workers.dev"><label>Access password (session only)</label><input id="aiPassword" type="password" autocomplete="off"><label>Style</label><select id="aiStyle"><option>Professional</option><option>3D realistic</option><option>Gaming and casino</option><option>Image editing</option><option>Cinematic</option><option>Product photography</option></select><label>Modification</label><select id="aiMode"><option>Detailed prompt</option><option>Short prompt</option><option>Fix grammar only</option><option>Negative prompt</option></select><label>Original prompt</label><textarea id="aiInput" rows="7" maxlength="12000" placeholder="Enter your prompt"></textarea><div class="backup-actions"><button class="task-add" id="aiRun">Modify Prompt</button><button class="task-delete" id="aiClear">Clear</button></div><p id="aiStatus" role="status">Configure your backend to begin.</p><label>Modified prompt</label><textarea id="aiOutput" rows="9" readonly></textarea><button class="task-add" id="aiCopy">Copy Prompt</button><p>Prompts are sent to your AI provider. Successful results are stored locally in this browser.</p></div></section></section><style>#promptPage textarea,#promptPage select{display:block;width:100%;box-sizing:border-box;background:#160e27;color:#eee;border:1px solid #654687;border-radius:10px;padding:12px;margin:8px 0 16px;font:inherit}#promptPage label{display:block;margin-top:12px}</style><section class="tab-page" id="backupPage"><section class="hero"><div class="eyebrow">Private data vault</div><h1>Cloud <span>Backup</span></h1><p>Save your tasks and settings to your own Google Drive or a local backup file.</p></section><section class="panel"><div class="panel-head"><div class="panel-title">Google Account &amp; Backup</div></div><div class="backup-body"><label for="googleClient">Google OAuth Web Client ID</label><input id="googleClient" placeholder="...apps.googleusercontent.com"><p>Setup required: host this page on HTTPS, enable Google Drive API, create a Web OAuth client and authorize your website origin. Enter its client ID here. No client secret is needed.</p><div class="backup-actions"><button class="task-add" id="googleConnect">Connect Google Account</button><button class="task-delete" id="googleDisconnect">Disconnect</button></div><div class="backup-actions"><button class="task-add" id="cloudSave" disabled>Back up to Google Drive</button><button class="task-add" id="cloudRestore" disabled>Restore from Google Drive</button></div><p>Manual cloud backup; restore replaces local tasks and settings after confirmation. Google connection is not a site access restriction.</p><div class="backup-actions"><button class="task-add" id="localBackup">Download JSON backup</button><button class="task-add" id="localRestore">Restore JSON backup</button><input type="file" id="backupFile" accept=".json,application/json" hidden style="display:none"></div><div class="backup-actions"><button class="task-add" id="recoveryDownload">Download pre-restore recovery</button></div><p>Every restore keeps a local recovery copy of your previous data. Download regular JSON backups and keep them outside this browser.</p><p id="backupStatus" role="status">Not connected.</p></div></section></section><footer>PIXELPRESS IMAGE COMPRESSOR · YOUR FILES STAY YOURS</footer>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+
+  <script>
+    (() => {
+      const key = 'pixelpress-daily-tasks-v1';
+      const el = id => document.getElementById(id);
+      const localDate = () => { const d = new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); };
+      let tasks = [];
+      try { tasks = JSON.parse(localStorage.getItem(key) || '[]'); if (!Array.isArray(tasks)) tasks = []; } catch (_) { tasks = []; }
+      el('taskDate').value = localDate();
+      const defaults = {Brand: ['Crickex', 'BetJili', 'Mostplay', 'Jeetwin', 'HeyBaji', 'SuperBaji', 'SBJ66', 'Daraplay', 'BetJDB', 'KV8', 'BN88', 'BETVISA', 'JEETBANGLA', 'JeetWay', 'BD Vegas', 'CPC 88', 'DESHI 777', '123GA'], Size:['WEB','MOB','PROMO'], Currency:['BDT','INR','ENG']};
+      let options; try {options=JSON.parse(localStorage.getItem('pixelpress-options-v1')||'{}')||{}} catch(e){options={}}
+      for(const k of Object.keys(defaults)) options[k]=[...new Set([...defaults[k],...(Array.isArray(options[k])?options[k]:[])])];
+      const selectedValues=k=>[...el('task'+k).querySelectorAll('input:checked')].map(x=>x.value);
+      function renderOptions(k,chosen=[]){const host=el('task'+k);host.replaceChildren();if(k==='Brand'){host.add(new Option('Select brand…',''));options[k].forEach(v=>host.add(new Option(v,v)));host.value=chosen[0]||'';}else{options[k].forEach(v=>{const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.value=v;i.checked=chosen.includes(v);l.append(i,document.createTextNode(v));host.append(l);});}}
+      let prefs={};try{prefs=JSON.parse(localStorage.getItem('pixelpress-quick-prefs')||'{}')||{}}catch(e){};
+      Object.keys(defaults).forEach(k=>renderOptions(k,k==='Brand'?[prefs.Brand||'']:Array.isArray(prefs[k])?prefs[k]:[]));
+      el('taskStatus').value=['Completed','Pending','In Progress'].includes(prefs.status)?prefs.status:'Completed';
+      let editing=null;
+      const draftKey='pixelpress-daily-drafts-v1';
+      let drafts={};try{const d=JSON.parse(localStorage.getItem(draftKey)||'{}');if(d&&typeof d==='object'&&!Array.isArray(d))drafts=d}catch(e){}
+      let activeDraftDate=el('taskDate').value, draftTimer;
+      const showSave=(text,error=false)=>{el('dailySaveStatus').textContent=text;el('dailySaveStatus').classList.toggle('error',error)};
+      function writeDrafts(){try{localStorage.setItem(draftKey,JSON.stringify(drafts));return true}catch(e){showSave('Storage unavailable. Download a backup.',true);return false}}
+      function saveDraft(){clearTimeout(draftTimer);if(editing||window.pixelpressRestoring)return;const date=activeDraftDate;if(!date)return;const text=el('taskInput').value,actual=el('actualDesigns').value;if(text.trim()||actual!==''){drafts[date]={text,actual,brand:el('taskBrand').value,size:selectedValues('Size'),currency:selectedValues('Currency'),status:el('taskStatus').value,updated:Date.now()}}else delete drafts[date];if(writeDrafts())showSave('Auto-saved locally · '+date);}
+      function restoreDraft(date){const d=drafts[date];el('taskInput').value=d?.text||'';el('actualDesigns').value=d?.actual??'';if(d){renderOptions('Brand',[d.brand||'']);renderOptions('Size',Array.isArray(d.size)?d.size:[]);renderOptions('Currency',Array.isArray(d.currency)?d.currency:[]);el('taskStatus').value=['Pending','In Progress','Completed'].includes(d.status)?d.status:'Completed';showSave('Draft restored · '+date)}updateProjectCount();}
+      function changeDraftDate(){const date=el('taskDate').value;if(!date||date===activeDraftDate)return;if(editing){activeDraftDate=date;return;}saveDraft();activeDraftDate=date;restoreDraft(date);}
+      el('taskHistoryDate').value=localDate();
+      const remember=()=>{try{localStorage.setItem('pixelpress-quick-prefs',JSON.stringify({Brand:el('taskBrand').value,Size:selectedValues('Size'),Currency:selectedValues('Currency'),status:el('taskStatus').value}))}catch(e){}};
+      const countDesigns=t=>t.designs!=null?Number(t.designs):[t.size,t.currency].map(v=>String(v||'').split(',').filter(x=>x.trim()).length).reduce((a,b)=>a*b,1);
+      function loadTask(t,edit){saveDraft();editing=edit?t.id:null;el('taskInput').value=t.text;for(const k of ['Brand','Size','Currency']){const vals=k==='Brand'?[t.brand]:String(t[k.toLowerCase()]||'').split(',').map(x=>x.trim()).filter(Boolean);options[k]=[...new Set([...options[k],...vals.filter(Boolean)])];renderOptions(k,vals)}el('taskDate').value=edit?t.date:localDate();activeDraftDate=el('taskDate').value;el('taskStatus').value=t.status;el('actualDesigns').value=t.designs??'';el('quickSave').textContent=edit?'Save changes':'+ Save project tasks';updateProjectCount();if(!edit)saveDraft();el('taskInput').focus();}
+      document.querySelectorAll('[data-add]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.add;let v=prompt('Enter new '+k.toLowerCase());if(!v||!v.trim())return;v=v.trim().slice(0,60);if(k!=='Brand')v=v.toUpperCase();const existing=options[k].find(x=>x.toLowerCase()===v.toLowerCase());if(existing)v=existing;else options[k].push(v);try{localStorage.setItem('pixelpress-options-v1',JSON.stringify(options))}catch(e){alert('Browser storage unavailable; option is temporary.')}renderOptions(k,k==='Brand'?[v]:[...selectedValues(k),v]);}));
+
+      const save = () => { try{localStorage.setItem(key, JSON.stringify(tasks));showSave('Tasks saved locally · '+localDate());window.dispatchEvent(new Event('pixelpress-tasks-updated'));return true}catch(e){showSave('Save failed. Browser storage is unavailable or full.',true);return false} };
+      const render = () => {
+        const list = el('taskList'); list.replaceChildren();
+        const historyDate=el('taskHistoryDate').value;const dates=[...new Set(tasks.map(t=>t.date).filter(Boolean))].sort().reverse();const datePicker=el('taskSavedDates');datePicker.replaceChildren(new Option('Saved dates…',''));dates.forEach(d=>datePicker.add(new Option(d+' · '+tasks.filter(t=>t.date===d).length+' tasks',d)));datePicker.value=dates.includes(historyDate)?historyDate:'';
+        const dated=tasks.filter(t=>!historyDate||t.date===historyDate);
+        const sorted = dated.filter(t=>(!el("taskFilter").value||t.status===el("taskFilter").value)&&`${t.brand} ${t.text}`.toLowerCase().includes(el("taskSearch").value.toLowerCase())).sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')) || (a.created || 0)-(b.created || 0));
+        el('taskCount').textContent = dated.length;
+        const done = dated.filter(t => t.status === 'Completed').length;
+        el('taskSummary').textContent = `${done} completed · ${dated.length-done} remaining · ${historyDate||'All dates'}`;
+        if (!sorted.length) { const empty=document.createElement('div'); empty.className='empty-state'; empty.textContent='No tasks for this date or filter.'; list.append(empty); return; }
+        let lastDate=null;
+        sorted.forEach(task => {
+          if(!historyDate&&lastDate!==(task.date||'No date')){lastDate=task.date||'No date';const h=document.createElement('div');h.className='date-heading';h.textContent=lastDate;list.append(h);}
+          const row=document.createElement('div'); row.className='task-row'+(task.status==='Completed'?' done':'');
+          const check=document.createElement('input'); check.type='checkbox'; check.checked=task.status==='Completed'; check.setAttribute('aria-label','Mark task completed');
+          check.addEventListener('change',()=>{task.status=check.checked?'Completed':'Pending';save();render();});
+          const main=document.createElement('div'); main.className='task-main';
+          const name=document.createElement('div'); name.className='task-name'; name.textContent=task.text || '(Untitled task)';
+          const meta=document.createElement('div'); meta.className='task-meta';
+          const details=[task.brand ? `Brand: ${task.brand}` : '', task.size ? `Size: ${task.size}` : '', task.currency ? `Currency: ${task.currency}` : '', task.date || 'No date', task.status || 'Pending', countDesigns(task)+' designs'].filter(Boolean);
+          meta.textContent=details.join(' · '); main.append(name,meta);
+          const status=document.createElement('select'); status.setAttribute('aria-label','Change task status'); ['Pending','In Progress','Completed'].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;status.append(o);}); status.value=task.status;
+          status.addEventListener('change',()=>{task.status=status.value;save();render();});
+          const del=document.createElement('button'); del.type='button';del.className='task-delete';del.textContent='Delete';del.addEventListener('click',()=>{tasks=tasks.filter(t=>t.id!==task.id);save();render();});
+          const edit=document.createElement('button');edit.type='button';edit.className='quick-edit';edit.textContent='Edit';edit.onclick=()=>loadTask(task,true);const dup=document.createElement('button');dup.type='button';dup.className='quick-edit';dup.textContent='Duplicate';dup.onclick=()=>loadTask(task,false);row.append(check,main,status,edit,dup,del); list.append(row);
+        });
+      };
+      const projectLines=()=>el('taskInput').value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
+      const updateProjectCount=()=>{el('projectCount').textContent=projectLines().length+' projects · Each line becomes a separate task.';el('designEstimate').textContent=(projectLines().length*selectedValues('Size').length*selectedValues('Currency').length)+' estimated designs';};
+      el('taskInput').addEventListener('input',updateProjectCount);el('taskForm').addEventListener('change',()=>{remember();updateProjectCount()});el('taskForm').addEventListener('click',()=>updateProjectCount());el('taskSearch').addEventListener('input',render);el('taskFilter').addEventListener('change',render);updateProjectCount();
+      el('taskHistoryDate').addEventListener('change',render);el('taskSavedDates').addEventListener('change',()=>{if(el('taskSavedDates').value){el('taskHistoryDate').value=el('taskSavedDates').value;render()}});el('taskHistoryToday').onclick=()=>{el('taskHistoryDate').value=localDate();render()};el('taskHistoryAll').onclick=()=>{el('taskHistoryDate').value='';render()};
+      el('taskDate').addEventListener('change',changeDraftDate);
+      el('taskForm').addEventListener('input',e=>{if(e.target===el('taskDate'))return;clearTimeout(draftTimer);draftTimer=setTimeout(saveDraft,180)});
+      el('taskForm').addEventListener('change',e=>{if(e.target!==el('taskDate'))saveDraft()});
+      window.addEventListener('pagehide',saveDraft);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveDraft()});
+      restoreDraft(activeDraftDate);
+      el('taskForm').addEventListener('submit',e=>{
+        e.preventDefault();
+        const projects=projectLines(), brand=el('taskBrand').value.trim();
+        if(!projects.length || !brand) return;
+        if(editing&&projects.length!==1){alert('Edit one project at a time.');return;}
+        const beforeSave=JSON.parse(JSON.stringify(tasks));
+        for(const text of projects){const fields={text,brand,size:selectedValues('Size').join(', '),currency:selectedValues('Currency').join(', '),date:el('taskDate').value||localDate(),status:el('taskStatus').value,designs:el('actualDesigns').value===''?null:Number(el('actualDesigns').value)};if(editing){const t=tasks.find(t=>t.id===editing);if(t)Object.assign(t,fields);}else tasks.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),created:Date.now(),...fields});}
+        const wasEditing=!!editing;remember();if(!save()){tasks=beforeSave;render();return;}clearTimeout(draftTimer);editing=null;el('quickSave').textContent='+ Save project tasks';if(!wasEditing){delete drafts[activeDraftDate];writeDrafts();}el('taskInput').value='';el('actualDesigns').value='';if(wasEditing)restoreDraft(activeDraftDate);el('taskHistoryDate').value=el('taskDate').value||localDate();updateProjectCount();render();el('taskInput').focus();
+      });
+      const reportRows=()=>tasks.filter(t=>t.date===el('reportDate').value);
+      function reportText(){const selected=reportRows(),lines=['DAILY TASK REPORT','Date: '+el('reportDate').value,''];for(const status of ['Completed','In Progress','Pending']){lines.push(status.toUpperCase()+' TASKS');const matching=selected.filter(t=>(t.status||'Pending')===status).sort((a,b)=>(a.brand||'').localeCompare(b.brand||''));if(!matching.length)lines.push('None');let brand=null;matching.forEach((t,i)=>{if(brand!==t.brand){brand=t.brand;lines.push('BRAND: '+(brand||'Unspecified'));}lines.push(`${i+1}. Project Name: ${t.text}`,`CURRENCY: ${t.currency||'-'}`,`SIZE: ${t.size||'-'}`,`DESIGNS: ${countDesigns(t)}`,'');});lines.push('');}lines.push('DAILY SUMMARY',...['Completed','In Progress','Pending'].map(st=>'Total '+st+': '+selected.filter(t=>(t.status||'Pending')===st).length),'Grand Total: '+selected.length,'Total Designs (estimated or actual): '+selected.reduce((n,t)=>n+countDesigns(t),0));return lines.join('\n');}
+      const refreshReport=()=>{el('reportPreview').textContent=reportText();};
+      el('exportTasks').addEventListener('click',()=>{el('reportBox').hidden=false;el('reportDate').value=el('taskHistoryDate').value||el('taskDate').value||localDate();refreshReport();el('reportBox').scrollIntoView({block:'nearest'});});
+      el('reportDate').addEventListener('change',refreshReport);
+      window.addEventListener('pixelpress-tasks-updated',refreshReport);
+      function downloadReport(content,ext,mime){const url=URL.createObjectURL(new Blob([content],{type:mime})),a=document.createElement('a');a.href=url;a.download='daily-task-report-'+el('reportDate').value+'.'+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);}
+      el('downloadTxt').addEventListener('click',()=>downloadReport(reportText(),'txt','text/plain;charset=utf-8'));
+      el('downloadCsv').addEventListener('click',()=>{const cell=v=>{v=String(v??'');if(/^[=+@\-\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};const rows=[['Date','Brand','Project Name','Currency','Size','Status','Designs'],...reportRows().map(t=>[t.date,t.brand,t.text,t.currency,t.size,t.status,countDesigns(t)])];downloadReport('\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),'csv','text/csv;charset=utf-8');});
+      el('copyReport').onclick=async()=>{el('reportDate').value=el('taskHistoryDate').value||el('taskDate').value||localDate();el('reportBox').hidden=false;refreshReport();try{await navigator.clipboard.writeText(reportText());alert('Report copied')}catch(e){el('reportBox').scrollIntoView();alert('Clipboard unavailable. Select and copy the report preview.')}};
+      el('printReport').addEventListener('click',()=>{refreshReport();window.print();});
+      render();
+    })();
+  </script>
+  <script>
+    (() => {
+      const key='pixelpress-daily-tasks-v1';
+      const $=id=>document.getElementById(id);
+      let allDates=false;
+      const readTasks=()=>{try{const v=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(v)?v:[]}catch(_){return []}};
+      const renderDashboard=()=>{
+        const date=$('dashboardDate').value;
+        const tasks=readTasks().filter(t=>allDates||!date||t.date===date);
+        const completed=tasks.filter(t=>t.status==='Completed').length;
+        const progress=tasks.filter(t=>t.status==='In Progress').length;
+        const pending=tasks.filter(t=>(t.status||'Pending')==='Pending').length;
+        const total=tasks.length, percent=total?Math.round(completed/total*100):0;
+        $('dashTotal').textContent=total;$('dashCompleted').textContent=completed;$('dashProgressCount').textContent=progress;$('dashPending').textContent=pending;
+        $('dashPercent').textContent=percent+'% completed';$('dashOverallBar').style.width=percent+'%';
+        const brands=Object.create(null);tasks.forEach(t=>{const b=t.brand||'Unspecified';brands[b]??={total:0,completed:0};brands[b].total++;if(t.status==='Completed')brands[b].completed++;});
+        const host=$('brandProgress');host.replaceChildren();
+        const entries=Object.entries(brands).sort((a,b)=>b[1].total-a[1].total||a[0].localeCompare(b[0]));
+        if(!entries.length){const empty=document.createElement('div');empty.className='dash-empty';empty.textContent='No tasks for this date. Add tasks in Daily Tasks.';host.append(empty);return;}
+        entries.forEach(([brand,v])=>{const pct=Math.round(v.completed/v.total*100);const line=document.createElement('div');line.className='brand-line';const name=document.createElement('span');name.textContent=brand;const track=document.createElement('div');track.className='dash-progress';const bar=document.createElement('span');bar.style.width=pct+'%';track.append(bar);const count=document.createElement('b');count.textContent=`${v.completed}/${v.total}`;line.append(name,track,count);host.append(line);});
+      };
+      $('dashboardDate').value=(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')})();
+      $('dashboardDate').addEventListener('change',()=>{allDates=false;renderDashboard()});
+      $('allDatesBtn').addEventListener('click',()=>{allDates=true;$('dashboardDate').value='';renderDashboard()});
+      window.addEventListener('pixelpress-tasks-updated',renderDashboard);
+      window.addEventListener('storage',renderDashboard);
+      document.querySelectorAll('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>{
+        document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b===btn));
+        document.querySelectorAll('.tab-page').forEach(page=>page.classList.toggle('active',page.id===btn.dataset.tab));
+        if(btn.dataset.tab==='dashboardPage')renderDashboard();
+      }));
+      renderDashboard();
+    })();
+  </script>
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const fileInput = $('fileInput');
+      const dropArea = $('dropArea');
+      const fileList = $('fileList');
+      const items = [];
+      let toastTimer;
+      let running = false;
+
+      const formatBytes = (bytes) => {
+        if (!Number.isFinite(bytes)) return '—';
+        if (bytes < 1024) return bytes + ' B';
+        const units = ['KB', 'MB', 'GB'];
+        let value = bytes / 1024, index = 0;
+        while (value >= 1024 && index < units.length - 1) { value /= 1024; index++; }
+        return value.toFixed(value >= 100 ? 0 : 1) + ' ' + units[index];
+      };
+      const safeName = (name) => name.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '-').replace(/-+/g, '-');
+      const outputExtension = (mime) => ({'image/webp':'webp','image/jpeg':'jpg','image/png':'png'}[mime] || 'img');
+      const showToast = (message) => {
+        const el = $('toast'); el.textContent = message; el.classList.add('show');
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+      };
+      const revoke = (url) => { if (url) URL.revokeObjectURL(url); };
+
+      function updateControls() {
+        $('fileCount').textContent = items.length;
+        $('emptyState').style.display = items.length ? 'none' : 'block';
+        $('compressBtn').disabled = running || !items.length || items.every(item => item.busy);
+        $('downloadAllBtn').disabled = running || !items.some(item => item.outputBlob);
+        syncQuality();
+      }
+
+      function render() {
+        fileList.querySelectorAll('.file-card').forEach(el => el.remove());
+        items.forEach(item => {
+          const card = document.createElement('article');
+          card.className = 'file-card';
+          const thumb = document.createElement('div'); thumb.className = 'thumb';
+          const image = document.createElement('img'); image.src = item.outputUrl || item.previewUrl; image.alt = '';
+          thumb.appendChild(image);
+          const info = document.createElement('div'); info.className = 'file-info';
+          const name = document.createElement('div'); name.className = 'file-name'; name.textContent = item.file.name; name.title = item.file.name;
+          const meta = document.createElement('div'); meta.className = 'file-meta'; meta.textContent = `${formatBytes(item.file.size)} · ${item.width} × ${item.height}`;
+          const result = document.createElement('div'); result.className = 'file-result';
+          if (item.busy) result.textContent = 'Compressing…';
+          else if (item.outputBlob) {
+            const delta = item.file.size ? Math.round((1 - item.outputBlob.size / item.file.size) * 100) : 0;
+            result.textContent = `${formatBytes(item.outputBlob.size)} · ${item.outputWidth} × ${item.outputHeight} · ${outputExtension(item.outputMime).toUpperCase()} · ${delta === 0 ? "No size reduction" : delta > 0 ? delta + "% smaller" : Math.abs(delta) + "% larger"}`;
+          } else result.textContent = item.error || 'Ready to compress';
+          if(item.outputBlob && item.outputNote) result.textContent += ` · ${item.outputNote}`;
+          info.append(name, meta, result);
+          const actions = document.createElement('div'); actions.className = 'file-actions';
+          const download = document.createElement('button'); download.className = 'download-btn'; download.type = 'button'; download.textContent = 'Download'; download.disabled = !item.outputBlob;
+          download.addEventListener('click', () => downloadItem(item));
+          const remove = document.createElement('button'); remove.className = 'icon-btn'; remove.type = 'button'; remove.textContent = '×'; remove.title = 'Remove image'; remove.setAttribute('aria-label', 'Remove ' + item.file.name);
+          remove.disabled = running; remove.addEventListener('click', () => removeItem(item.id));
+          actions.append(download, remove);
+          card.append(thumb, info, actions);
+          fileList.appendChild(card);
+        });
+        updateControls();
+      }
+
+      function addFiles(fileCollection) {
+        const files = Array.from(fileCollection || []);
+        const valid = files.filter(file => file.type.startsWith('image/') && ['image/jpeg','image/png','image/webp','image/gif'].includes(file.type));
+        const rejected = files.length - valid.length;
+        valid.forEach(file => {
+          const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+          const previewUrl = URL.createObjectURL(file);
+          const item = { id, file, previewUrl, outputUrl: null, outputBlob: null, width: 0, height: 0, busy: false, error: '' };
+          items.push(item);
+          const probe = new Image();
+          probe.onload = () => { item.width = probe.naturalWidth; item.height = probe.naturalHeight; render(); };
+          probe.onerror = () => { item.error = 'Could not read this image'; render(); };
+          probe.src = previewUrl;
+        });
+        if (rejected) showToast(`${rejected} unsupported file(s) skipped.`);
+        if (valid.length) { $('summary').style.display = 'none'; render(); }
+      }
+
+      function removeItem(id) {
+        const index = items.findIndex(item => item.id === id);
+        if (index < 0) return;
+        const [item] = items.splice(index, 1);
+        revoke(item.previewUrl); revoke(item.outputUrl);
+        render();
+      }
+
+      function loadBitmap(file) {
+        if ('createImageBitmap' in window) return createImageBitmap(file, { imageOrientation: 'from-image' });
+        return new Promise((resolve, reject) => {
+          const img = new Image(); const url = URL.createObjectURL(file);
+          img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+          img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Unable to decode image.')); };
+          img.src = url;
+        });
+      }
+
+      function canvasToBlob(canvas, mime, quality) {
+        return new Promise((resolve, reject) => {
+          canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('This format could not be created by your browser.')), mime, quality);
+        });
+      }
+
+      async function optimizeOriginalPNG(file) {
+        if(typeof CompressionStream === 'undefined' || typeof DecompressionStream === 'undefined') return file;
+        const bytes=new Uint8Array(await file.arrayBuffer()), dv=new DataView(bytes.buffer), chunks=[], parts=[];
+        if(bytes.length<33 || bytes[0]!==137 || bytes[1]!==80) return file;
+        let pos=8, ended=false;
+        while(pos+12<=bytes.length){const n=dv.getUint32(pos); if(n>bytes.length-pos-12)return file; const type=String.fromCharCode(...bytes.subarray(pos+4,pos+8)); if(type==='acTL')return file; const whole=bytes.subarray(pos,pos+n+12); chunks.push({type,whole}); if(type==='IDAT')parts.push(bytes.subarray(pos+8,pos+8+n)); pos+=n+12; if(type==='IEND'){ended=true;break;}}
+        if(!ended || !parts.length || pos!==bytes.length)return file;
+        const raw=await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+        const packed=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+        const out=new Uint8Array(packed.length+12), view=new DataView(out.buffer); view.setUint32(0,packed.length);out.set([73,68,65,84],4);out.set(packed,8);
+        let crc=0xffffffff;for(let i=4;i<out.length-4;i++){crc^=out[i];for(let j=0;j<8;j++)crc=crc&1?0xedb88320^(crc>>>1):crc>>>1;}view.setUint32(out.length-4,(crc^0xffffffff)>>>0);
+        const result=[bytes.subarray(0,8)];let inserted=false;for(const c of chunks){if(c.type==='IDAT'){if(!inserted){result.push(out);inserted=true;}}else result.push(c.whole);}
+        const candidate=new Blob(result,{type:'image/png'});return candidate.size<file.size?candidate:file;
+      }
+
+      async function indexedPNG(data,w,h,quality) {
+        const levels = quality >= .85 ? [8,8,4,8] : quality >= .6 ? [6,6,5,6] : quality >= .35 ? [4,5,4,4] : [3,4,3,3];
+        const hist=new Map(), keys=new Uint32Array(w*h);
+        for(let i=0,p=0;i<data.length;i+=4,p++){
+          const a=data[i+3], k=a===0?0:1+(((Math.round(data[i]*(levels[0]-1)/255)*levels[1]+Math.round(data[i+1]*(levels[1]-1)/255))*levels[2]+Math.round(data[i+2]*(levels[2]-1)/255))*levels[3]+Math.round(a*(levels[3]-1)/255));
+          const key=k*3+(a===0?0:a===255?2:1); keys[p]=key; let v=hist.get(key); if(!v){v=[0,0,0,0,0];hist.set(key,v);} v[0]++;for(let c=0;c<4;c++)v[c+1]+=a===0&&c<3?0:data[i+c];
+        }
+        const max=Math.round(32+224*quality);
+        const entries=[...hist].map(([k,v])=>({k,n:v[0],rgba:v.slice(1).map(x=>Math.round(x/v[0]))})).sort((a,b)=>b.n-a.n);
+        const alphaClass=e=>e.rgba[3]===0?0:e.rgba[3]===255?2:1;
+        const palette=entries.slice(0,max);
+        for(const cls of [0,1,2]){const candidate=entries.find(e=>alphaClass(e)===cls);if(candidate&&!palette.some(e=>alphaClass(e)===cls)){let i=palette.length-1;while(i>=0&&palette.filter(e=>alphaClass(e)===alphaClass(palette[i])).length<=1)i--;if(i>=0)palette[i]=candidate;}}
+        const map=new Map();palette.forEach((v,i)=>map.set(v.k,i));
+        for(const e of entries){if(map.has(e.k))continue;let best=Infinity,idx=0;palette.forEach((v,i)=>{if(alphaClass(e)!==alphaClass(v))return;let d=0;for(let c=0;c<4;c++)d+=(e.rgba[c]-v.rgba[c])**2*(c===3?3:1);if(d<best){best=d;idx=i;}});map.set(e.k,idx);}
+        const raw=new Uint8Array((w+1)*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)raw[y*(w+1)+1+x]=map.get(keys[y*w+x]);
+        const compressed=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+        const crcTable=Array.from({length:256},(_,n)=>{for(let j=0;j<8;j++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0;});
+        function chunk(name,bytes){const out=new Uint8Array(bytes.length+12),dv=new DataView(out.buffer);dv.setUint32(0,bytes.length);out.set(new TextEncoder().encode(name),4);out.set(bytes,8);let crc=0xffffffff;for(let i=4;i<out.length-4;i++)crc=crcTable[(crc^out[i])&255]^(crc>>>8);dv.setUint32(out.length-4,(crc^0xffffffff)>>>0);return out;}
+        const ih=new Uint8Array(13),dv=new DataView(ih.buffer);dv.setUint32(0,w);dv.setUint32(4,h);ih[8]=8;ih[9]=3;
+        return new Blob([new Uint8Array([137,80,78,71,13,10,26,10]),chunk('IHDR',ih),chunk('PLTE',Uint8Array.from(palette.flatMap(v=>v.rgba.slice(0,3)))),chunk('tRNS',Uint8Array.from(palette.map(v=>v.rgba[3]))),chunk('IDAT',compressed),chunk('IEND',new Uint8Array())],{type:'image/png'});
+      }
+
+      async function compressItem(item, settings) {
+        item.busy = true; item.error = ''; revoke(item.outputUrl); item.outputUrl = null; item.outputBlob = null; render();
+        settings = {...settings, mime: settings.mime === 'original' ? (item.file.type === 'image/gif' ? 'image/png' : item.file.type) : settings.mime};
+        let bitmap;
+        try {
+          bitmap = await loadBitmap(item.file);
+          const sourceWidth = bitmap.width || bitmap.naturalWidth;
+          const sourceHeight = bitmap.height || bitmap.naturalHeight;
+          if (!sourceWidth || !sourceHeight) throw new Error('Invalid image dimensions.');
+          const exactPreset = settings.preset !== 'custom' && settings.maxWidth && settings.maxHeight;
+          let width, height;
+          if (exactPreset) { width = settings.maxWidth; height = settings.maxHeight; }
+          else {
+            let scale = settings.maxWidth || settings.maxHeight ? Infinity : 1;
+            if (settings.maxWidth) scale = Math.min(scale, settings.maxWidth / sourceWidth);
+            if (settings.maxHeight) scale = Math.min(scale, settings.maxHeight / sourceHeight);
+            if (settings.noUpscale) scale = Math.min(1, scale);
+            width = Math.max(1, Math.round(sourceWidth * scale));
+            height = Math.max(1, Math.round(sourceHeight * scale));
+          }
+          const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+          const context = canvas.getContext('2d', { alpha: true });
+          if (!context) throw new Error('Canvas is not supported in this browser.');
+          if (settings.mime === 'image/jpeg') { context.fillStyle = '#ffffff'; context.fillRect(0, 0, width, height); }
+          context.imageSmoothingEnabled = true; context.imageSmoothingQuality = 'high';
+          if (exactPreset) {
+            const scale = Math.max(width / sourceWidth, height / sourceHeight);
+            const cropWidth = width / scale, cropHeight = height / scale;
+            const sx = (sourceWidth - cropWidth) / 2, sy = (sourceHeight - cropHeight) / 2;
+            context.drawImage(bitmap, sx, sy, cropWidth, cropHeight, 0, 0, width, height);
+          } else context.drawImage(bitmap, 0, 0, width, height);
+          let blob = await canvasToBlob(canvas, settings.mime, settings.quality);
+          if (blob.type !== settings.mime) throw new Error('Requested output format is not supported by this browser.');
+          if (settings.mime === 'image/png' && settings.pngMode === 'compact' && settings.quality < 1) {
+            if(typeof CompressionStream === 'undefined') throw new Error('Compact PNG requires a recent Chrome, Edge or Firefox browser.');
+            const indexed = await indexedPNG(context.getImageData(0,0,width,height).data,width,height,settings.quality); if(indexed.size < blob.size) blob=indexed;
+          }
+          if (settings.mime === 'image/png' && item.file.type === 'image/png' && width === sourceWidth && height === sourceHeight) {
+            if (settings.pngMode === 'lossless' || settings.quality === 1) {
+              blob = item.file;
+              try { blob = await optimizeOriginalPNG(item.file); } catch(e) { console.warn('Lossless optimization unavailable; original retained',e); }
+            } else if (item.file.size <= blob.size) blob = item.file;
+          }
+          item.outputNote = blob === item.file ? 'Original retained (already smaller)' : settings.mime === 'image/png' && settings.pngMode === 'lossless' ? 'Lossless mode' : '';
+          const actualMime = blob.type;
+          revoke(item.outputUrl);
+          item.outputBlob = blob;
+          item.outputMime = actualMime;
+          item.outputUrl = URL.createObjectURL(blob);
+          item.outputWidth = width; item.outputHeight = height;
+          window.pixelpressLogCompression?.({name:item.file.name,original:item.file.size,output:blob.size,width,height,format:actualMime});
+          item.error = '';
+        } catch (error) {
+          item.outputBlob = null; item.error = error && error.message ? error.message : 'Compression failed';
+        } finally {
+          if (bitmap && typeof bitmap.close === 'function') bitmap.close();
+          item.busy = false; render();
+        }
+      }
+
+      function downloadItem(item) {
+        if (!item.outputBlob) return;
+        const base = item.file.name.replace(/\.[^.]+$/, '');
+        const ext = outputExtension(item.outputMime);
+        const url = item.outputUrl;
+        const anchor = document.createElement('a'); anchor.href = url; anchor.download = `${base}.${ext}`;
+        document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      }
+
+      async function compressAll() {
+        if (!items.length || running) return;
+        running = true;
+        const settings = {
+          mime: $('format').value,
+          preset: $('bannerPreset').value,
+          quality: Number($('quality').value) / 100,
+          pngMode: $('pngMode').value,
+          maxWidth: Math.max(0, Number($('maxWidth').value) || 0),
+          maxHeight: Math.max(0, Number($('maxHeight').value) || 0),
+          noUpscale: $('noUpscale').checked
+        };
+        const queue = items.filter(item => !item.busy);
+        $('compressBtn').disabled = true; $('progressWrap').style.display = 'block'; $('summary').style.display = 'none';
+        let completed = 0;
+        for (const item of queue) {
+          $('progressText').textContent = `Compressing ${completed + 1} of ${queue.length}`;
+          await compressItem(item, settings);
+          completed++;
+          const percent = Math.round(completed / queue.length * 100);
+          $('progressBar').style.width = percent + '%'; $('progressPercent').textContent = percent + '%';
+        }
+        $('progressText').textContent = 'Compression complete';
+        const valid = items.filter(item => item.outputBlob);
+        if (valid.length) {
+          const originalTotal = valid.reduce((sum, item) => sum + item.file.size, 0);
+          const outputTotal = valid.reduce((sum, item) => sum + item.outputBlob.size, 0);
+          const saved = originalTotal ? Math.round((1 - outputTotal / originalTotal) * 100) : 0;
+          $('savedAmount').textContent = (saved >= 0 ? saved + '%' : Math.abs(saved) + '% larger');
+          $('savedText').textContent = `${formatBytes(originalTotal)} → ${formatBytes(outputTotal)} total size`;
+          $('summary').style.display = 'block';
+        }
+        running = false; render();
+      }
+
+      function syncQuality(){
+        const format=$('format').value;
+        const pngOnly=format==='image/png'||(format==='original'&&items.length>0&&items.every(i=>['image/png','image/gif'].includes(i.file.type)));
+        const locked=pngOnly&&$('pngMode').value==='lossless';
+        $('quality').disabled=locked;
+        $('qualityValue').textContent=locked?'Lossless':$('quality').value+'%';
+        $('qualityHint').textContent=locked?'Lossless PNG preserves pixels; quality slider is disabled.':$('pngMode').value==='lossless'?'Quality applies to JPEG/WebP only; PNG remains lossless.':'Lower quality reduces PNG colors and file size; exact savings vary. 100% keeps PNG lossless.';
+      }
+      $('quality').addEventListener('input',syncQuality);
+      $('format').addEventListener('change',syncQuality);
+      $('pngMode').addEventListener('change',syncQuality);
+      syncQuality();
+      $('bannerPreset').addEventListener('change', event => {
+        const presets = { web:[1200,300], mobile:[750,320], promo:[750,240] };
+        const dimensions = presets[event.target.value];
+        if (dimensions) {
+          $('maxWidth').value = dimensions[0]; $('maxHeight').value = dimensions[1];
+          $('noUpscale').checked = false;
+          $('maxWidth').readOnly = true; $('maxHeight').readOnly = true;
+        } else {
+          $('maxWidth').readOnly = false; $('maxHeight').readOnly = false;
+        }
+      });
+      $('browseBtn').addEventListener('click', event => { event.stopPropagation(); fileInput.click(); });
+      dropArea.addEventListener('click', event => { if (event.target !== $('browseBtn')) fileInput.click(); });
+      dropArea.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); fileInput.click(); } });
+      fileInput.addEventListener('change', event => { addFiles(event.target.files); fileInput.value = ''; });
+      ['dragenter','dragover'].forEach(type => dropArea.addEventListener(type, event => { event.preventDefault(); dropArea.classList.add('dragover'); }));
+      ['dragleave','drop'].forEach(type => dropArea.addEventListener(type, event => { event.preventDefault(); dropArea.classList.remove('dragover'); }));
+      dropArea.addEventListener('drop', event => addFiles(event.dataTransfer.files));
+      $('compressBtn').addEventListener('click', compressAll);
+      $('downloadAllBtn').addEventListener('click', () => {
+        const ready = items.filter(item => item.outputBlob);
+        if (!ready.length) return;
+        ready.forEach((item, index) => setTimeout(() => downloadItem(item), index * 180));
+        showToast(`Starting ${ready.length} download(s). Your browser may ask for permission.`);
+      });
+      updateControls();
+    })();
+  </script>
+<canvas id="pixel-cursor-glow" aria-hidden="true"></canvas>
+<script>
+(()=>{const canvas=document.getElementById('pixel-cursor-glow'),ctx=canvas.getContext('2d');if(!ctx)return;const motion=matchMedia('(prefers-reduced-motion: reduce)'),fine=matchMedia('(pointer:fine)');let x=0,y=0,visible=false,particles=[],frame=0,last=0;function resize(){const d=Math.min(devicePixelRatio||1,2);canvas.width=innerWidth*d;canvas.height=innerHeight*d;ctx.setTransform(d,0,0,d,0,0);}resize();addEventListener('resize',resize);function draw(t){frame=0;ctx.clearRect(0,0,innerWidth,innerHeight);if(motion.matches||!fine.matches){particles=[];visible=false;return;}if(visible){const g=ctx.createRadialGradient(x,y,0,x,y,65);g.addColorStop(0,'rgba(190,90,255,.22)');g.addColorStop(.35,'rgba(140,65,255,.12)');g.addColorStop(1,'rgba(140,65,255,0)');ctx.fillStyle=g;ctx.fillRect(x-65,y-65,130,130);}particles=particles.filter(p=>t-p.t<480);for(const p of particles){const a=1-(t-p.t)/480;ctx.globalAlpha=a;ctx.shadowBlur=12;ctx.shadowColor='#bd65ff';ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y-(1-a)*12,p.s,p.s);}ctx.globalAlpha=1;ctx.shadowBlur=0;if(particles.length)frame=requestAnimationFrame(draw);}function wake(){if(!frame)frame=requestAnimationFrame(draw);}addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||motion.matches||!fine.matches)return;x=e.clientX;y=e.clientY;visible=true;const t=performance.now();if(t-last>24){last=t;for(let i=0;i<3;i++)particles.push({x:Math.round((x+(Math.random()-.5)*22)/4)*4,y:Math.round((y+(Math.random()-.5)*22)/4)*4,s:Math.random()<.5?3:5,t,color:['#e8a6ff','#b957ff','#7954ff'][i]});}wake();},{passive:true});function hide(){visible=false;wake();}document.documentElement.addEventListener('pointerleave',hide);addEventListener('blur',hide);motion.addEventListener('change',hide);fine.addEventListener('change',hide);})();
+</script>
+<div id="reminderAlert" hidden role="alert" style="display:none;position:fixed;bottom:24px;right:24px;left:auto;max-width:calc(100% - 48px);z-index:99999;gap:12px;flex-wrap:wrap;align-items:center;padding:18px;background:#211333;border:1px solid #c77dff;border-radius:14px;box-shadow:0 0 30px #793dba;color:#f6edff"><strong>Time to prepare your daily task report!</strong><button class="task-add" id="reminderOpen">Open report</button><button class="task-delete" id="reminderDismiss">Dismiss</button></div><script>
+(()=>{
+const $=id=>document.getElementById(id), key='pixelpress-report-reminder-v1';
+let config={enabled:false,time:'17:00',last:''};
+try{config={...config,...JSON.parse(localStorage.getItem(key)||'{}')}}catch(e){}
+$('reminderEnabled').checked=config.enabled;$('reminderTime').value=config.time;
+const status=t=>$('reminderStatus').textContent=t;
+function save(){try{localStorage.setItem(key,JSON.stringify(config));return true}catch(e){status('Storage unavailable; reminder works for this session only.');return false}}
+function check(){if(!config.enabled)return;const d=new Date(),day=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),time=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');if(time<config.time||config.last===day)return;config.last=day;save();const box=$('reminderAlert');box.hidden=false;box.style.display='flex';if('Notification' in window&&Notification.permission==='granted'){try{new Notification('PixelPress daily report',{body:'Time to review and export your daily tasks.'})}catch(e){}}}
+$('reminderSave').onclick=()=>{if(!$('reminderTime').value){status('Choose a reminder time.');return}config.enabled=$('reminderEnabled').checked;config.time=$('reminderTime').value;if(save())status(config.enabled?'Daily reminder saved for '+config.time+' (local time). Keep this website open.':'Reminder disabled.');check()};
+$('reminderNotify').onclick=async()=>{if(!('Notification' in window)){status('Desktop notifications unavailable; in-page reminders still work.');return}try{const p=await Notification.requestPermission();status(p==='granted'?'Desktop notifications enabled. Keep this website open.':'Permission not granted; in-page reminders still work.')}catch(e){status('Notifications unavailable; in-page reminders still work.')}};
+$('reminderOpen').onclick=()=>{document.querySelector('[data-tab="tasksPage"]').click();$('exportTasks').click();$('reminderAlert').hidden=true;$('reminderAlert').style.display='none'};
+$('reminderDismiss').onclick=()=>{$('reminderAlert').hidden=true;$('reminderAlert').style.display='none'};
+if(config.enabled)status('Daily reminder set for '+config.time+' (local time). Keep this website open.');setInterval(check,15000);document.addEventListener('visibilitychange',check);check();
+})();
+</script><script>
+(()=>{const $=id=>document.getElementById(id), keys=['pixelpress-daily-tasks-v1','pixelpress-options-v1','pixelpress-report-reminder-v1','pixelpress-quick-prefs','pixelpress-daily-drafts-v1','pixelpress-upscale-history-v1','pixelpress-upscale-settings-v1','pixelpress-compression-history-v1'];let token='',client;const status=t=>$('backupStatus').textContent=t;const snapshot=()=>({version:1,created:new Date().toISOString(),data:Object.fromEntries(keys.map(k=>[k,JSON.parse(localStorage.getItem(k)|| (k===keys[0]||(k==='pixelpress-upscale-history-v1'||k==='pixelpress-compression-history-v1')?'[]':'{}'))]))});function restore(v){if(v?.version!==1||!Array.isArray(v.data?.[keys[0]])||!keys.slice(1,3).every(k=>v.data[k]&&typeof v.data[k]==='object'&&!Array.isArray(v.data[k])))throw Error('Invalid PixelPress backup');if(!confirm('Replace local tasks and settings with this backup?'))return;localStorage.setItem('pixelpress-recovery-snapshot',JSON.stringify(snapshot()));keys.forEach(k=>localStorage.setItem(k,JSON.stringify(v.data[k]??((k==='pixelpress-upscale-history-v1'||k==='pixelpress-compression-history-v1')?[]:{}))));window.pixelpressRestoring=true;location.reload()}function download(){const u=URL.createObjectURL(new Blob([JSON.stringify(snapshot(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='pixelpress-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}function connected(v){token=v;$('cloudSave').disabled=$('cloudRestore').disabled=!v}async function api(url,opts={}){const r=await fetch(url,{...opts,headers:{...opts.headers,Authorization:'Bearer '+token}});if(!r.ok){if(r.status===401)connected('');throw Error('Google Drive request failed ('+r.status+'). Reconnect if needed.')}return r.json()}const base='https://www.googleapis.com/drive/v3/files';async function find(){const q=new URLSearchParams({spaces:'appDataFolder',q:"name = 'pixelpress-backup.json' and trashed = false",fields:'files(id,modifiedTime)',orderBy:'modifiedTime desc',pageSize:'1'});return (await api(base+'?'+q)).files[0]}async function run(fn){try{await fn()}catch(e){status(e.message)}}try{$('googleClient').value=localStorage.getItem('pixelpress-google-client')||''}catch(e){status('Local storage unavailable.')} ;$('googleConnect').onclick=()=>run(async()=>{const id=$('googleClient').value.trim();if(!id.endsWith('.apps.googleusercontent.com'))throw Error('Enter your Google OAuth Web Client ID first.');if(location.protocol==='file:')throw Error('Host this HTML on an authorized HTTPS website first.');localStorage.setItem('pixelpress-google-client',id);if(!window.google?.accounts?.oauth2)throw Error('Google sign-in library unavailable. Check your internet connection.');client=google.accounts.oauth2.initTokenClient({client_id:id,scope:'https://www.googleapis.com/auth/drive.appdata',callback:r=>{if(r.error){status(r.error);return}connected(r.access_token);status('Google Drive connected. Choose backup or restore.')},error_callback:e=>status(e.type||'Google connection failed')});client.requestAccessToken({prompt:'select_account'})});$('googleDisconnect').onclick=()=>{if(token)google.accounts.oauth2.revoke(token,()=>{});connected('');status('Disconnected.')};$('cloudSave').onclick=()=>run(async()=>{status('Backing up...');const f=await find();const form=new FormData();form.append('metadata',new Blob([JSON.stringify(f?{name:'pixelpress-backup.json'}:{name:'pixelpress-backup.json',parents:['appDataFolder']})],{type:'application/json'}));form.append('file',new Blob([JSON.stringify(snapshot())],{type:'application/json'}));await api('https://www.googleapis.com/upload/drive/v3/files'+(f?'/'+f.id:'')+'?uploadType=multipart',{method:f?'PATCH':'POST',body:form});status('Cloud backup saved: '+new Date().toLocaleString())});$('cloudRestore').onclick=()=>run(async()=>{const f=await find();if(!f)throw Error('No cloud backup found.');restore(await api(base+'/'+f.id+'?alt=media'))});$('localBackup').onclick=()=>run(()=>{download();status('Backup download started: '+new Date().toLocaleString())});$('recoveryDownload').onclick=()=>run(()=>{const raw=localStorage.getItem('pixelpress-recovery-snapshot');if(!raw)throw Error('No pre-restore recovery copy yet.');const u=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='pixelpress-recovery.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)});$('localRestore').onclick=()=>$('backupFile').click();$('backupFile').onchange=()=>run(async()=>{const f=$('backupFile').files[0];if(f)restore(JSON.parse(await f.text()));$('backupFile').value=''})})();
+</script><script src="https://accounts.google.com/gsi/client" async defer></script><script>(()=>{const b=document.createElement('button');b.type='button';b.className='task-add';b.textContent='Download full data backup';b.style.margin='12px';b.onclick=()=>document.getElementById('localBackup').click();const r=document.getElementById('reportBox');if(r)r.append(b);})();</script><script>
+/* Decorative Matrix code rain. No external assets or network requests. */
+(()=>{
+  const canvas=document.getElementById('matrix-wallpaper'),ctx=canvas.getContext('2d');if(!ctx)return;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');let w=0,h=0,columns=[],timer=0;const size=18;const chars='01ABCDEF{}[]<>/;=+*#@%$ｱｲｳｴｵｶｷｸｹｺ';
+  function resize(){const dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);columns=Array.from({length:Math.ceil(w/size)},()=>Math.floor(Math.random()*h/size));ctx.fillStyle='#030907';ctx.fillRect(0,0,w,h);if(reduced.matches)staticRain();}
+  function staticRain(){ctx.font='13px monospace';for(let x=0;x<w;x+=size)for(let y=0;y<h;y+=size){ctx.fillStyle=`rgba(39,180,105,${Math.random()*.22})`;ctx.fillText(chars[Math.floor(Math.random()*chars.length)],x,y);}}
+  function draw(){if(document.hidden||reduced.matches)return;ctx.fillStyle='rgba(3,9,7,.16)';ctx.fillRect(0,0,w,h);ctx.font='14px monospace';columns.forEach((y,i)=>{ctx.fillStyle=i%9===0?'#60ffc2':'#1e955a';ctx.fillText(chars[Math.floor(Math.random()*chars.length)],i*size,y*size);if(y*size>h&&Math.random()>.965)columns[i]=0;else columns[i]++;});}
+  function start(){clearInterval(timer);resize();if(!reduced.matches)timer=setInterval(draw,85);}
+  window.addEventListener('resize',resize);reduced.addEventListener('change',start);start();
+})();
+/* Standalone, local image upscaler. Existing compressor remains independent. */
+(()=>{
+ const $=id=>document.getElementById(id), historyKey='pixelpress-upscale-history-v1',settingsKey='pixelpress-upscale-settings-v1';
+ const localDate=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+ const items=[];let selected=null,running=false,loading=0;let history=[];
+ try{const h=JSON.parse(localStorage.getItem(historyKey)||'[]');if(Array.isArray(h))history=h.filter(v=>v&&typeof v==='object')}catch(e){}
+ const bytes=n=>n>=1048576?(n/1048576).toFixed(2)+' MB':n>=1024?(n/1024).toFixed(1)+' KB':n+' B';
+ const status=(s,error=false)=>{$('upStatus').textContent=s;$('upStatus').classList.toggle('error',error)};
+ function renderHistory(){const date=$('upHistoryDate').value,rows=history.filter(h=>!date||h.date===date).slice().reverse(),host=$('upHistoryList');host.replaceChildren();$('upHistoryCount').textContent=rows.length;if(!rows.length){const e=document.createElement('div');e.className='empty-state';e.textContent='No upscaled images recorded for this date.';host.append(e);return;}rows.forEach(h=>{const e=document.createElement('div');e.className='upscale-history-row';e.textContent=String(h.name||'Image');const small=document.createElement('small');small.textContent=`${h.date} · ${h.time||''} · ${h.sourceWidth} × ${h.sourceHeight} → ${h.width} × ${h.height} · ${String(h.format||'').toUpperCase()}`;e.append(small);host.append(e)})}
+ $('upHistoryDate').value=localDate();$('upHistoryDate').onchange=renderHistory;$('upHistoryAll').onclick=()=>{$('upHistoryDate').value='';renderHistory()};renderHistory();
+ function log(item){const h={date:localDate(),time:new Date().toLocaleTimeString(),name:item.file.name,sourceWidth:item.width,sourceHeight:item.height,width:item.outWidth,height:item.outHeight,format:item.output.type.split('/')[1]};history.push(h);let ok=true;try{localStorage.setItem(historyKey,JSON.stringify(history))}catch(e){ok=false}renderHistory();return ok;}
+ const readImage=url=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Cannot open this image'));img.src=url});
+ function controls(){const locked=running||loading>0;$('upCount').textContent=items.length;$('upRun').disabled=locked||!items.length;$('upDownloadAll').disabled=locked||!items.some(i=>i.output);$('upClear').disabled=locked||!items.length;$('upBrowse').disabled=locked;['upScale','upCustom','upFormat','upQuality','upSharpen'].forEach(id=>$(id).disabled=running);$('upQuality').disabled=running||$('upFormat').value==='image/png';}
+ function preview(){const item=selected;$('upPreview').hidden=!item;if(!item){$('upBefore').removeAttribute('src');$('upAfter').removeAttribute('src');return;}$('upBefore').src=item.url;$('upBeforeLabel').textContent=`Original · ${item.width} × ${item.height}`;$('upAfter').hidden=!item.output;$('upPreviewEmpty').hidden=!!item.output;if(item.output){$('upAfter').src=item.outUrl;$('upAfterLabel').textContent=`Upscaled · ${item.outWidth} × ${item.outHeight}`}else{$('upAfter').removeAttribute('src');$('upAfterLabel').textContent='Upscaled'}}
+ function render(){const host=$('upList');host.replaceChildren();if(!items.length){const e=document.createElement('div');e.className='empty-state';e.textContent='Your images will appear here.';host.append(e);}
+ items.forEach(item=>{const card=document.createElement('article');card.className='file-card'+(selected===item?' selected':'');const thumb=document.createElement('button');thumb.type='button';thumb.className='thumb';thumb.style.border='0';thumb.style.padding='0';thumb.title='Compare this image';thumb.setAttribute('aria-label','Preview '+item.file.name);thumb.onclick=()=>{selected=item;render()};const img=document.createElement('img');img.src=item.outUrl||item.url;img.alt='';thumb.append(img);const info=document.createElement('div');info.className='file-info';const name=document.createElement('div');name.className='file-name';name.textContent=item.file.name;name.title=item.file.name;const meta=document.createElement('div');meta.className='file-meta';meta.textContent=`${bytes(item.file.size)} · ${item.width} × ${item.height}`;const result=document.createElement('div');result.className='file-result';result.textContent=item.busy?'Upscaling…':item.error|| (item.output?`${item.outWidth} × ${item.outHeight} · ${bytes(item.output.size)} · ${item.output.type.split('/')[1].toUpperCase()}`:'Ready to upscale');if(item.error)result.style.color='var(--danger)';info.append(name,meta,result);const actions=document.createElement('div');actions.className='file-actions';const down=document.createElement('button');down.type='button';down.className='download-btn';down.textContent='Download';down.disabled=!item.output||running;down.onclick=()=>download(item);const remove=document.createElement('button');remove.type='button';remove.className='icon-btn';remove.textContent='×';remove.setAttribute('aria-label','Remove '+item.file.name);remove.disabled=running||loading>0;remove.onclick=()=>{release(item);items.splice(items.indexOf(item),1);if(selected===item)selected=items[0]||null;render()};actions.append(down,remove);card.append(thumb,info,actions);host.append(card)});preview();controls();}
+ function release(item){URL.revokeObjectURL(item.url);if(item.outUrl)URL.revokeObjectURL(item.outUrl)}
+ async function addFiles(files){if(running||loading)return;const list=Array.from(files);if(!list.length)return;loading++;controls();status('Reading images…');let rejected=0;for(const file of list){if(!/^image\/(png|jpeg|webp|gif)$/i.test(file.type)&&!(/\.(png|jpe?g|webp|gif)$/i.test(file.name)&&!file.type)){rejected++;continue;}const url=URL.createObjectURL(file);try{const img=await readImage(url);const item={file,url,width:img.naturalWidth,height:img.naturalHeight,output:null,error:''};items.push(item);if(!selected)selected=item}catch(e){URL.revokeObjectURL(url);rejected++;}}loading--;render();status(rejected?`${rejected} file(s) could not be opened or are unsupported.`:'Ready to upscale.',!!rejected)}
+ const area=$('upDrop'),input=$('upInput');$('upBrowse').onclick=e=>{e.stopPropagation();if(!running&&!loading)input.click()};area.onclick=()=>{if(!running&&!loading)input.click()};area.onkeydown=e=>{if(e.target===area&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(!running&&!loading)input.click()}};input.onchange=()=>{addFiles(input.files);input.value=''};['dragenter','dragover'].forEach(t=>area.addEventListener(t,e=>{e.preventDefault();if(!running&&!loading)area.classList.add('dragover')}));['dragleave','drop'].forEach(t=>area.addEventListener(t,e=>{e.preventDefault();area.classList.remove('dragover')}));area.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
+ function syncSettings(){const custom=$('upScale').value==='custom';$('upCustomWrap').hidden=!custom;$('upQualityValue').textContent=$('upQuality').value+'%';controls();}
+ const settings=()=>({scale:$('upScale').value,custom:$('upCustom').value,mime:$('upFormat').value,quality:Number($('upQuality').value)/100,sharpen:$('upSharpen').checked});
+ try{const cfg=JSON.parse(localStorage.getItem(settingsKey)||'{}');if(['2','3','4','3840','7680','custom'].includes(cfg.scale))$('upScale').value=cfg.scale;if(Number(cfg.custom)>=1&&Number(cfg.custom)<=16384)$('upCustom').value=cfg.custom;if(['image/png','image/webp','image/jpeg'].includes(cfg.mime))$('upFormat').value=cfg.mime;if(Number(cfg.quality)>=.1&&Number(cfg.quality)<=1)$('upQuality').value=Math.round(cfg.quality*100);$('upSharpen').checked=cfg.sharpen===true;}catch(e){}
+ ['upScale','upCustom','upFormat','upQuality','upSharpen'].forEach(id=>$(id).addEventListener('input',()=>{syncSettings();try{localStorage.setItem(settingsKey,JSON.stringify(settings()))}catch(e){}}));syncSettings();
+ function dimensions(item,cfg){const longest=Math.max(item.width,item.height);let factor;if(['2','3','4'].includes(cfg.scale))factor=Number(cfg.scale);else{const target=cfg.scale==='custom'?Number(cfg.custom):Number(cfg.scale);if(!Number.isInteger(target)||target<1||target>16384)throw Error('Choose a valid long edge (1–16,384 px).');factor=Math.max(1,target/longest);}const width=Math.max(1,Math.round(item.width*factor)),height=Math.max(1,Math.round(item.height*factor));if(width>16384||height>16384||width*height>40000000)throw Error('Output exceeds the 40 MP / 16,384 px safety limit. Choose a smaller scale.');return {width,height};}
+ // Alpha-aware unsharp kernel; fully transparent pixels are never made opaque.
+ function sharpen(ctx,w,h){const data=ctx.getImageData(0,0,w,h),d=data.data,copy=new Uint8ClampedArray(d),amount=.16,stride=w*4;for(let y=1;y<h-1;y++){for(let x=1;x<w-1;x++){const p=(y*w+x)*4;if(!copy[p+3])continue;const ns=[p-4,p+4,p-stride,p+stride];for(let c=0;c<3;c++){let sum=0,weight=0;for(const n of ns){const a=copy[n+3]/255;sum+=copy[n+c]*a;weight+=a}if(weight)d[p+c]=copy[p+c]+amount*(4*copy[p+c]-4*sum/weight);}}}ctx.putImageData(data,0,0);}
+ function blobFrom(canvas,mime,quality){return new Promise((resolve,reject)=>{canvas.toBlob(b=>{if(!b||b.type!==mime)reject(Error('This browser could not export the chosen format.'));else resolve(b)},mime,quality)})}
+ async function upscale(item,cfg){item.busy=true;item.error='';if(item.outUrl)URL.revokeObjectURL(item.outUrl);item.output=null;item.outUrl=null;render();let canvas;try{const {width,height}=dimensions(item,cfg),img=await readImage(item.url);canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d',{willReadFrequently:cfg.sharpen});if(!ctx)throw Error('Canvas unavailable');if(cfg.mime==='image/jpeg'){ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height)}ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,width,height);if(cfg.sharpen)sharpen(ctx,width,height);const output=await blobFrom(canvas,cfg.mime,cfg.quality);item.output=output;item.outUrl=URL.createObjectURL(output);item.outWidth=width;item.outHeight=height;return log(item)?'ok':'history-error';}catch(e){item.error=e.message||'Upscaling failed';return 'error'}finally{if(canvas){canvas.width=1;canvas.height=1}item.busy=false;render()}}
+ function download(item){if(!item.output)return;const ext={'image/png':'png','image/webp':'webp','image/jpeg':'jpg'}[item.output.type];const a=document.createElement('a');a.href=item.outUrl;a.download=`${item.file.name.replace(/\.[^.]+$/,'')}-upscaled-${item.outWidth}x${item.outHeight}.${ext}`;document.body.append(a);a.click();a.remove()}
+ $('upRun').onclick=async()=>{if(running||loading||!items.length)return;const cfg=settings();if(cfg.scale==='custom'&&(!Number.isInteger(Number(cfg.custom))||Number(cfg.custom)<1||Number(cfg.custom)>16384)){status('Choose a valid custom resolution.',true);return;}running=true;controls();$('upProgress').style.display='block';$('upBar').style.width='0%';$('upPercent').textContent='0%';let complete=0,success=0,failedSave=0;for(const item of items){$('upProgressText').textContent=`Upscaling ${complete+1} of ${items.length}`;await new Promise(r=>setTimeout(r,0));const result=await upscale(item,cfg);if(result!=='error')success++;if(result==='history-error')failedSave++;complete++;const percent=Math.round(complete/items.length*100);$('upPercent').textContent=percent+'%';$('upBar').style.width=percent+'%';}running=false;$('upProgressText').textContent='Processing complete';status(`${success} of ${items.length} images upscaled.${failedSave?' History could not be saved: browser storage is full or unavailable.':''}`,success!==items.length||failedSave>0);render()};
+ $('upDownloadAll').onclick=()=>items.filter(i=>i.output).forEach((i,n)=>setTimeout(()=>download(i),n*180));$('upClear').onclick=()=>{if(running||loading)return;items.forEach(release);items.length=0;selected=null;$('upProgress').style.display='none';status('Ready · Images stay on your device.');render()};render();
+})();
+
+</script><script>(()=>{const $=id=>document.getElementById(id), ck='pixelpress-compression-history-v1';const dateKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');const read=k=>{try{const a=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(a)?a:[]}catch(e){return []}};let selected=dateKey(new Date()),month=new Date(),filter='All';month.setDate(1);const filters=['All','Completed','Pending','In Progress','Compression','Upscale','Prompt'];function data(){return [...read('pixelpress-prompt-history-v1').map(x=>({...x,kind:'Prompt'})),...read('pixelpress-daily-tasks-v1').map(x=>({...x,kind:'Task'})),...read(ck).map(x=>({...x,kind:'Compression'})),...read('pixelpress-upscale-history-v1').map(x=>({...x,kind:'Upscale'}))].filter(x=>x.date)}function render(){const rows=data(), counts={};rows.forEach(x=>counts[x.date]=(counts[x.date]||0)+1);$('calMonth').textContent=month.toLocaleDateString(undefined,{month:'long',year:'numeric'});const grid=$('calGrid');grid.replaceChildren();['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(x=>{const e=document.createElement('span');e.textContent=x;grid.append(e)});for(let i=0;i<month.getDay();i++)grid.append(document.createElement('span'));const n=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();for(let i=1;i<=n;i++){const d=dateKey(new Date(month.getFullYear(),month.getMonth(),i)),b=document.createElement('button');b.type='button';b.className='cal-day'+(d===dateKey(new Date())?' today':'');b.setAttribute('aria-pressed',String(d===selected));b.textContent=i;if(counts[d]){const t=document.createElement('small');t.textContent=counts[d]+' items';b.append(t)}b.onclick=()=>{selected=d;render()};grid.append(b)}const day=rows.filter(x=>x.date===selected);$('calDate').textContent=new Date(selected+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'});$('calSummary').textContent=day.length+' activities | '+day.filter(x=>x.status==='Completed').length+' completed | '+day.filter(x=>x.kind==='Compression').length+' compressed | '+day.filter(x=>x.kind==='Upscale').length+' upscaled';const f=$('calFilters');f.replaceChildren();filters.forEach(v=>{const b=document.createElement('button');b.type='button';b.className='tab-btn'+(filter===v?' active':'');b.textContent=v;b.onclick=()=>{filter=v;render()};f.append(b)});const host=$('calDetails');host.replaceChildren();const visible=day.filter(x=>filter==='All'||x.kind===filter||x.status===filter);if(!visible.length)host.textContent='No saved activity for this date or filter.';visible.forEach(x=>{const e=document.createElement('div');e.className='cal-entry';const title=document.createElement('strong');title.textContent=x.text||x.name||'Untitled';const meta=document.createElement('small');meta.textContent=[x.kind,x.status,x.brand,x.size,x.currency,x.time,x.width&&x.height?x.width+' x '+x.height+' px':'',x.original!=null?Math.round(x.original/1024)+' KB to '+Math.round(x.output/1024)+' KB':'',x.format].filter(Boolean).join(' | ');e.append(title,meta);if(x.kind==='Prompt'){const pre=document.createElement('p');pre.style.whiteSpace='pre-wrap';pre.textContent=x.output;e.append(pre)}host.append(e)})}window.pixelpressLogCompression=x=>{try{const a=read(ck);a.push({...x,date:dateKey(new Date()),time:new Date().toLocaleTimeString()});localStorage.setItem(ck,JSON.stringify(a));render()}catch(e){console.warn('Compression history could not be saved',e)}};$('calPrev').onclick=()=>{month.setMonth(month.getMonth()-1);render()};$('calNext').onclick=()=>{month.setMonth(month.getMonth()+1);render()};$('calToday').onclick=()=>{month=new Date();month.setDate(1);selected=dateKey(new Date());render()};$('calOpen').onclick=()=>{document.querySelector('[data-tab="tasksPage"]').click();$('taskHistoryDate').value=selected;$('taskHistoryDate').dispatchEvent(new Event('change'))};document.querySelector('[data-tab="calendarPage"]').addEventListener('click',render);window.addEventListener('pixelpress-tasks-updated',render);window.addEventListener('storage',render);render()})();</script><script>(()=>{const $=id=>document.getElementById(id),key='pixelpress-prompt-history-v1';try{$('aiEndpoint').value=localStorage.getItem('pixelpress-ai-endpoint')||''}catch{}$('aiRun').onclick=async()=>{const prompt=$('aiInput').value.trim(),password=$('aiPassword').value;let url;try{url=new URL($('aiEndpoint').value);if(url.protocol!=='https:')throw Error()}catch{$('aiStatus').textContent='Enter a valid HTTPS backend URL.';return}if(!prompt||!password){$('aiStatus').textContent='Enter a prompt and access password.';return}$('aiRun').disabled=true;$('aiStatus').textContent='AI is rewriting your prompt...';try{const r=await fetch(url.href,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+password},body:JSON.stringify({prompt,style:$('aiStyle').value,mode:$('aiMode').value}),signal:AbortSignal.timeout(60000)});const j=await r.json();if(!r.ok||typeof j.output!=='string')throw Error(j.error||'Request failed');$('aiOutput').value=j.output;$('aiStatus').textContent='Prompt ready.';try{const d=new Date(),date=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');const a=JSON.parse(localStorage.getItem(key)||'[]');a.push({date,time:d.toLocaleTimeString(),text:prompt,output:j.output});localStorage.setItem(key,JSON.stringify(a));localStorage.setItem('pixelpress-ai-endpoint',url.href);window.dispatchEvent(new Event('pixelpress-tasks-updated'))}catch{$('aiStatus').textContent='Prompt ready, but local history could not be saved.'}}catch(e){$('aiStatus').textContent='AI request failed: '+e.message}finally{$('aiRun').disabled=false}};$('aiClear').onclick=()=>{$('aiInput').value='';$('aiOutput').value=''};$('aiCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('aiOutput').value);$('aiStatus').textContent='Copied.'}catch{$('aiOutput').select();$('aiStatus').textContent='Press Ctrl+C to copy.'}}})();</script></body>
+</html>
